@@ -1,6 +1,6 @@
 # Arquitectura propuesta
 
-SPA Angular y API REST NestJS como monolito modular con MySQL InnoDB. Nginx sirve la SPA y enruta `/api/v1` al backend en el mismo origen. El backend concentra validación, permisos y reglas de negocio. Mantener módulos `auth`, `users`, `workers`, `products`, `rates`, `production`, `payments`, `reporting`, `audit` y `settings`. Los módulos de escritura exponen servicios explícitos. Pagos coordina elegibilidad de producción y auditoría en una transacción; reportes utiliza consultas de lectura. Evitar dependencias circulares.
+SPA Angular y API REST NestJS como monolito modular con MySQL InnoDB. Nginx sirve la SPA y enruta `/api/v1` al backend en el mismo origen. El backend concentra validación, permisos y reglas de negocio. Mantener módulos `auth`, `users`, `workers`, `products`, `production`, `payments`, `reporting`, `audit` y `settings`. Los módulos de escritura exponen servicios explícitos. Pagos coordina elegibilidad de producción y auditoría en una transacción; reportes utiliza consultas de lectura. Evitar dependencias circulares.
 
 ```mermaid
 flowchart LR

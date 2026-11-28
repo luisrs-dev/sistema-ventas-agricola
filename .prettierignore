@@ -1,0 +1,11 @@
+.tools/
+node_modules/
+dist/
+.angular/
+coverage/
+apps/backend/src/generated/
+pnpm-lock.yaml
+docs/
+README.md
+AGENTS.md
+.agents/

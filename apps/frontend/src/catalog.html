@@ -1,0 +1,182 @@
+<div class="catalog-heading">
+  <h1>{{ kind() === 'workers' ? 'Trabajadores' : 'Productos' }}</h1>
+  @if (canEdit()) {
+  <button class="primary" [disabled]="busy()" (click)="selection.set('new')">
+    {{ kind() === 'workers' ? 'Nuevo trabajador' : 'Nuevo producto' }}
+  </button>
+  }
+</div>
+@if (error()) {
+<p class="message error" role="alert">{{ error() }}</p>
+} @if (notice()) {
+<p class="message" role="status">{{ notice() }}</p>
+} @if (selection(); as selected) {
+<section class="panel">
+  <h2>
+    {{ selected === 'new' ? (kind() === 'workers' ? 'Nuevo trabajador' : 'Nuevo
+    producto') : title(selected) }}
+  </h2>
+  @if (canEdit()) {
+  <form #editor (submit)="save($event, editor)">
+    @if (kind() === 'workers') {
+    <div class="catalog-fields">
+      <label
+        >Nombres
+        <input
+          name="firstNames"
+          [value]="worker()?.firstNames ?? ''"
+          maxlength="120"
+          required
+      /></label>
+      <label
+        >Apellidos
+        <input
+          name="lastNames"
+          [value]="worker()?.lastNames ?? ''"
+          maxlength="120"
+          required
+      /></label>
+      <label
+        >Fecha de ingreso
+        <input
+          name="joinedOn"
+          type="date"
+          [value]="worker()?.joinedOn ?? today"
+          required
+      /></label>
+      <label
+        >RUT (opcional)
+        <input name="rut" [value]="worker()?.rut ?? ''" maxlength="15"
+      /></label>
+      <label
+        >Teléfono (opcional)
+        <input
+          name="phone"
+          type="tel"
+          [value]="worker()?.phone ?? ''"
+          maxlength="40"
+      /></label>
+      <label
+        >Dirección (opcional)
+        <input name="address" [value]="worker()?.address ?? ''" maxlength="255"
+      /></label>
+    </div>
+    <label
+      >Observaciones (opcional)
+      <textarea
+        name="notes"
+        [value]="worker()?.notes ?? ''"
+        maxlength="500"
+        rows="3"
+      ></textarea>
+    </label>
+    } @else {
+    <label
+      >Nombre
+      <input
+        name="name"
+        [value]="product()?.name ?? ''"
+        maxlength="120"
+        required
+    /></label>
+    <label
+      >Categoría
+      <select name="category">
+        @for (category of categories; track category.value) {
+        <option
+          [value]="category.value"
+          [selected]="category.value === (product()?.category ?? 'FRUIT')"
+        >
+          {{ category.label }}
+        </option>
+        }
+      </select></label
+    >
+    <label
+      >Descripción (opcional)
+      <textarea
+        name="description"
+        [value]="product()?.description ?? ''"
+        maxlength="500"
+        rows="3"
+      ></textarea>
+    </label>
+    }
+    <div class="catalog-actions">
+      <button class="primary" type="submit" [disabled]="busy()">Guardar</button>
+      @if (selected !== 'new') {
+      <button type="button" [disabled]="busy()" (click)="toggle(selected)">
+        {{ selected.active ? 'Desactivar' : 'Reactivar' }}
+      </button>
+      }
+      <button type="button" [disabled]="busy()" (click)="selection.set(null)">
+        Cancelar
+      </button>
+    </div>
+  </form>
+  } @else if (product(); as row) {
+  <p>
+    {{ categoryLabel(row.category) }} · kg · {{ row.active ? 'Activo' :
+    'Inactivo' }}
+  </p>
+  @if (row.description) {
+  <p>{{ row.description }}</p>
+  }
+  <button (click)="selection.set(null)">Cerrar</button>
+  }
+</section>
+}
+
+<section class="panel">
+  <form
+    class="catalog-filter"
+    (submit)="filter($event, search.value, state.value)"
+  >
+    <label
+      >{{ kind() === 'workers' ? 'Nombre o apellido' : 'Nombre del producto' }}
+      <input #search type="search" maxlength="120"
+    /></label>
+    <label
+      >Estado
+      <select #state>
+        <option value="active">Activos</option>
+        <option value="inactive">Inactivos</option>
+        <option value="all">Todos</option>
+      </select></label
+    >
+    <button type="submit" [disabled]="busy()">Buscar</button>
+  </form>
+  @if (busy()) {
+  <p role="status">Procesando…</p>
+  } @else if (items().length === 0) {
+  <p>No se encontraron registros.</p>
+  }
+  <ul class="user-list">
+    @for (item of items(); track item.id) {
+    <li>
+      <div>
+        <strong>{{ title(item) }}</strong><br />
+        @if ('category' in item) { {{ categoryLabel(item.category) }} · kg · }
+        {{ item.active ? 'Activo' : 'Inactivo' }}
+      </div>
+      <button [disabled]="busy()" (click)="open(item)">
+        {{ kind() === 'workers' ? 'Abrir ficha' : 'Ver producto' }}
+      </button>
+    </li>
+    }
+  </ul>
+  @if (total() > 25) {
+  <div class="pager">
+    <button [disabled]="busy() || page() <= 1" (click)="load(page() - 1)">
+      Anterior
+    </button>
+    <span>Página {{ page() }}</span>
+    <button
+      [disabled]="busy() || page() * 25 >= total()"
+      (click)="load(page() + 1)"
+    >
+      Siguiente
+    </button>
+  </div>
+  }
+</section>

@@ -1,0 +1,9 @@
+.tools/
+node_modules/
+dist/
+.angular/
+coverage/
+.env
+.env.*
+!.env.example
+apps/backend/src/generated/

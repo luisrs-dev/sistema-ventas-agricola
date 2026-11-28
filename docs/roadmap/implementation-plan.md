@@ -5,9 +5,9 @@
 | 0 · Análisis | Propuesta, modelo, flujos, wireframes, backlog y preguntas documentadas. Revisar y aprobar antes de crear aplicaciones. |
 | 1 · Base técnica | Workspace, Angular, NestJS, MySQL, Docker Compose, Prisma, migración inicial técnica, lint, formato, Swagger, variables, CI y suites. La instalación limpia pasa compilación y smoke tests. |
 | 2 · Acceso | Sesión, usuarios, roles, layout y navegación. La suite verifica bloqueo de acciones fuera de rol y revocación de sesión. |
-| 3 · Catálogos | Trabajadores, productos y vigencias. Se verifica búsqueda, desactivación y ausencia de solapamientos. |
-| 4 · Producción | Captura rápida, cálculo, correcciones, auditoría y consultas. Probar reintento móvil sobre red degradada. |
-| 5 · Pagos | Pendientes, revisión, transacción, historial, comprobante y reversión. Probar concurrencia y conciliación con casos acordados. |
+| 3 · Catálogos | Trabajadores y productos. Se verifica búsqueda y desactivación. |
+| 4 · Producción | Captura de kilos y precio por kilo, cálculo, correcciones, auditoría y consultas. Probar reintento móvil sobre red degradada. |
+| 5 · Pagos | Pago de todo el saldo pendiente por trabajador, historial en su ficha y comprobante. Probar concurrencia y conciliación con casos acordados. |
 | 6 · Indicadores | Dashboard, filtros, reportes y exportaciones. Conciliar resultados con las tablas de origen. |
 | 7 · Piloto | Verificar accesos, seguridad, carga esperada, HTTPS y recuperación de respaldos. Ejecutar el flujo completo en un teléfono de campo antes del lanzamiento. |
 

@@ -1,0 +1,298 @@
+<div class="catalog-heading">
+  <h1>Entregas</h1>
+  <div class="catalog-actions" aria-label="Entregas">
+    <button
+      [disabled]="busy() || section() === 'capture'"
+      (click)="open('capture')"
+    >
+      Registrar
+    </button>
+    <button [disabled]="busy() || section() === 'list'" (click)="open('list')">
+      Historial de entregas
+    </button>
+  </div>
+</div>
+
+@if (error()) {
+<p class="message error" role="alert">{{ error() }}</p>
+} @if (notice()) {
+<p class="message" role="status">{{ notice() }}</p>
+} @if (busy()) {
+<p role="status">Procesando…</p>
+}
+
+<section class="panel" [hidden]="section() !== 'capture'">
+  <h2>Registrar entrega</h2>
+  @if (saved(); as record) {
+  <p class="message" role="status">
+    Entrega guardada · {{ record.workerName }} · {{ record.productName }} · {{
+    amount(record.generatedAmount) }}
+  </p>
+  }
+  <div class="catalog-fields">
+    <div>
+      <form
+        class="catalog-filter"
+        (submit)="search($event, 'workers', workerQuery.value)"
+      >
+        <label
+          >Buscar trabajador
+          <input
+            id="delivery-worker-search"
+            #workerQuery
+            type="search"
+            maxlength="120"
+            [disabled]="!!pending()"
+        /></label>
+        <button type="submit" [disabled]="busy() || !!pending()">Buscar</button>
+      </form>
+      @if (worker(); as selected) {
+      <p>Trabajador: <strong>{{ selected.label }}</strong></p>
+      } @if (workers().length) {
+      <label
+        >Resultados de trabajadores
+        <select
+          #workerResult
+          [disabled]="!!pending()"
+          (change)="worker.set(workers()[workerResult.selectedIndex - 1] ?? null)"
+        >
+          <option>Seleccionar</option>
+          @for (choice of workers(); track choice.id) {
+          <option [selected]="choice.id === worker()?.id">
+            {{ choice.label }}
+          </option>
+          }
+        </select></label
+      >
+      }
+    </div>
+    <div>
+      <form
+        class="catalog-filter"
+        (submit)="search($event, 'products', productQuery.value)"
+      >
+        <label
+          >Buscar fruta o verdura
+          <input
+            #productQuery
+            type="search"
+            maxlength="120"
+            [disabled]="!!pending()"
+        /></label>
+        <button type="submit" [disabled]="busy() || !!pending()">Buscar</button>
+      </form>
+      @if (product(); as selected) {
+      <p>Producto: <strong>{{ selected.label }}</strong></p>
+      } @if (products().length) {
+      <label
+        >Resultados de productos
+        <select
+          #productResult
+          [disabled]="!!pending()"
+          (change)="product.set(products()[productResult.selectedIndex - 1] ?? null)"
+        >
+          <option>Seleccionar</option>
+          @for (choice of products(); track choice.id) {
+          <option [selected]="choice.id === product()?.id">
+            {{ choice.label }}
+          </option>
+          }
+        </select></label
+      >
+      }
+    </div>
+  </div>
+  <form
+    class="delivery-form"
+    #delivery
+    (submit)="capture($event, delivery, quantity, rate, notes)"
+  >
+    <fieldset [disabled]="!!pending()">
+      <div class="catalog-fields">
+        <label
+          >Fecha de entrega
+          <input
+            name="productionDate"
+            type="date"
+            [value]="today()"
+            [max]="today()"
+            [min]="admin() ? '1900-01-01' : today()"
+            required
+        /></label>
+        <label
+          >Kilos
+          <input
+            name="quantity"
+            #quantity
+            inputmode="decimal"
+            maxlength="13"
+            required
+        /></label>
+        <label
+          >Precio por kilo (CLP)
+          <input
+            name="appliedRate"
+            #rate
+            inputmode="decimal"
+            maxlength="13"
+            required
+        /></label>
+      </div>
+      <label
+        >Observaciones (opcional)
+        <textarea name="notes" #notes rows="2" maxlength="500"></textarea>
+      </label>
+    </fieldset>
+    @if (!pending()) {
+    <button class="primary" type="submit" [disabled]="busy()">
+      Guardar entrega
+    </button>
+    } @else {
+    <button
+      class="primary"
+      type="button"
+      [disabled]="busy()"
+      (click)="retry(quantity, rate, notes)"
+    >
+      Reintentar guardado
+    </button>
+    }
+  </form>
+</section>
+
+@if (section() === 'list') { @if (editing(); as item) {
+<section class="panel">
+  <h2>Corregir entrega</h2>
+  <p>{{ item.workerName }} · {{ item.productName }}</p>
+  <form #correction (submit)="correct($event, correction, item)">
+    <div class="catalog-fields">
+      <label
+        >Fecha de entrega
+        <input
+          type="date"
+          name="productionDate"
+          [value]="item.productionDate"
+          [max]="today()"
+          required
+      /></label>
+      <label
+        >Kilos
+        <input
+          name="quantity"
+          inputmode="decimal"
+          maxlength="13"
+          [value]="decimal(item.quantity)"
+          required
+      /></label>
+      <label
+        >Precio por kilo (CLP)
+        <input
+          name="appliedRate"
+          inputmode="decimal"
+          maxlength="13"
+          [value]="decimal(item.appliedRate)"
+          required
+      /></label>
+    </div>
+    <label
+      >Observaciones
+      <textarea
+        name="notes"
+        rows="2"
+        maxlength="500"
+        [value]="item.notes ?? ''"
+      ></textarea>
+    </label>
+    <div class="catalog-actions">
+      <button class="primary" type="submit" [disabled]="busy()">
+        Guardar corrección
+      </button>
+      <button type="button" (click)="editing.set(null)" [disabled]="busy()">
+        Cancelar
+      </button>
+    </div>
+  </form>
+</section>
+} @if (voiding(); as item) {
+<section class="panel">
+  <h2>Anular entrega</h2>
+  <p>
+    {{ item.workerName }} · {{ item.productName }} · {{
+    amount(item.generatedAmount) }}
+  </p>
+  <form (submit)="voidDelivery($event, item, reason.value)">
+    <label
+      >Motivo <textarea #reason rows="2" maxlength="500" required></textarea>
+    </label>
+    <div class="catalog-actions">
+      <button class="primary" type="submit" [disabled]="busy()">
+        Confirmar anulación
+      </button>
+      <button type="button" (click)="voiding.set(null)" [disabled]="busy()">
+        Cancelar
+      </button>
+    </div>
+  </form>
+</section>
+}
+<section class="panel">
+  <h2>Historial de entregas</h2>
+  <form class="catalog-filter" #filters (submit)="filter($event, filters)">
+    <label>Desde <input name="from" type="date" /></label>
+    <label>Hasta <input name="to" type="date" /></label>
+    <label
+      >Estado
+      <select name="status">
+        <option value="active">Vigentes</option>
+        <option value="inactive">Anuladas</option>
+        <option value="all">Todas</option>
+      </select></label
+    >
+    <button type="submit" [disabled]="busy()">Filtrar</button>
+  </form>
+  @if (!busy() && !records().length) {
+  <p>No se encontraron entregas.</p>
+  }
+  <ul class="user-list">
+    @for (item of records(); track item.id) {
+    <li>
+      <div>
+        <strong>{{ item.workerName }} · {{ item.productName }}</strong><br />
+        {{ item.productionDate }} · {{ decimal(item.quantity) }} kg · {{
+        decimal(item.appliedRate) }} CLP/kg · {{ amount(item.generatedAmount) }}
+        @if (item.voidedAt) { · Anulada } @if (item.notes) { <br />{{ item.notes
+        }} }
+      </div>
+      @if (admin() && !item.voidedAt) {
+      <button
+        [disabled]="busy()"
+        (click)="voiding.set(null); editing.set(item)"
+      >
+        Corregir
+      </button>
+      <button
+        [disabled]="busy()"
+        (click)="editing.set(null); voiding.set(item)"
+      >
+        Anular
+      </button>
+      }
+    </li>
+    }
+  </ul>
+  @if (total() > 25) {
+  <div class="pager">
+    <button [disabled]="busy() || page() <= 1" (click)="load(page() - 1)">
+      Anterior
+    </button>
+    <span>Página {{ page() }}</span>
+    <button
+      [disabled]="busy() || page() * 25 >= total()"
+      (click)="load(page() + 1)"
+    >
+      Siguiente
+    </button>
+  </div>
+  }
+</section>
+}

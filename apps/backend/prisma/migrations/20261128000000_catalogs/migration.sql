@@ -1,0 +1,25 @@
+CREATE TABLE workers (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  rut VARCHAR(12) NULL,
+  firstNames VARCHAR(120) NOT NULL,
+  lastNames VARCHAR(120) NOT NULL,
+  phone VARCHAR(40) NULL,
+  address VARCHAR(255) NULL,
+  notes VARCHAR(500) NULL,
+  joinedOn DATE NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  createdAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updatedAt DATETIME(3) NOT NULL,
+  INDEX workers_firstNames_id_idx (firstNames, id),
+  INDEX workers_lastNames_id_idx (lastNames, id)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE products (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  category ENUM('FRUIT', 'VEGETABLE', 'OTHER') NOT NULL,
+  description VARCHAR(500) NULL,
+  unitCode VARCHAR(16) NOT NULL DEFAULT 'KG',
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  UNIQUE INDEX products_name_key (name)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
