@@ -11,7 +11,7 @@ if (!(Test-Path -LiteralPath $bootstrap -PathType Leaf)) {
 }
 
 $email = Read-Host 'Correo del administrador'
-$password = Read-Host 'Contrasena de al menos 12 caracteres' -AsSecureString
+$password = Read-Host 'Contrasena de al menos 5 caracteres' -AsSecureString
 try {
     $env:BOOTSTRAP_ADMIN_EMAIL = $email
     $env:BOOTSTRAP_ADMIN_PASSWORD = [Net.NetworkCredential]::new('', $password).Password

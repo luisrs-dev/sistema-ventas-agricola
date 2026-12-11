@@ -4,6 +4,8 @@ Desde la raíz del repositorio, ejecuta `pnpm deploy`. El comando empaqueta los 
 
 ## Configuración inicial
 
+En PowerShell, si `pnpm` no está disponible, ejecuta `npm.cmd run deploy` desde la raíz del repositorio. Ambos comandos usan el mismo script.
+
 1. En el VPS, comprueba que Docker y Docker Compose estén disponibles y que el puerto local 8088 esté libre. El proyecto Compose se llama `sistema-ventas-agricola-prod` y conserva MySQL en su propio volumen. Configura `AGRICULTURAL_PORT` si necesitas otro puerto.
 2. Crea `/opt/sistema-ventas-agricola` y un archivo `/opt/sistema-ventas-agricola/.env` con permisos `0600`. Usa valores distintos generados con `openssl rand -hex 32` para cada contraseña y para el secreto JWT. Las contraseñas hexadecimales se pueden usar directamente en la URL de MySQL.
 

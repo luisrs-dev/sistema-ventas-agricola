@@ -47,7 +47,7 @@ Después de aplicar las migraciones, crea la cuenta administradora inicial desde
 
 ```powershell
 $env:BOOTSTRAP_ADMIN_EMAIL = Read-Host 'Correo del administrador'
-$password = Read-Host 'Contraseña de al menos 12 caracteres' -AsSecureString
+$password = Read-Host 'Contraseña de al menos 5 caracteres' -AsSecureString
 try {
   $env:BOOTSTRAP_ADMIN_PASSWORD = [Net.NetworkCredential]::new('', $password).Password
   pnpm admin:create

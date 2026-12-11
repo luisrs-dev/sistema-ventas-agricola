@@ -31,7 +31,7 @@ export function parseEmail(value: unknown) {
   return email;
 }
 
-export function parsePassword(value: unknown, min = 12) {
+export function parsePassword(value: unknown, min = 5) {
   if (typeof value !== 'string' || value.length < min || value.length > 128) {
     throw new BadRequestException('Contraseña inválida');
   }

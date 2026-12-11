@@ -1,20 +1,54 @@
 <header class="topbar">
   <div class="bar-content">
     <strong class="brand">Gestión agrícola</strong>
-    @if (user()) {
+    @if (user(); as account) {
+    <button
+      type="button"
+      class="mobile-menu-toggle"
+      aria-haspopup="dialog"
+      aria-controls="mobile-menu"
+      (click)="mobileMenu.showModal()"
+    >
+      <span aria-hidden="true">☰</span> Menú
+    </button>
     <nav class="account-nav" aria-label="Cuenta">
-      <button
-        [disabled]="busy()"
-        [attr.aria-current]="view() === 'account' ? 'page' : null"
-        (click)="navigate('account')"
-      >
-        Mi cuenta
-      </button>
-      <button [disabled]="busy()" (click)="logout()">Cerrar sesión</button>
+      <ng-container [ngTemplateOutlet]="accountActions" />
     </nav>
+    <dialog
+      #mobileMenu
+      id="mobile-menu"
+      class="mobile-menu"
+      aria-labelledby="mobile-menu-title"
+      (click)="$event.target === mobileMenu && mobileMenu.close()"
+      (window:resize)="closeMenuOnDesktop()"
+    >
+      <div class="mobile-menu-content">
+        <div class="mobile-menu-header">
+          <strong id="mobile-menu-title">Menú</strong>
+          <button type="button" (click)="mobileMenu.close()">Cerrar</button>
+        </div>
+        <nav class="workspace-nav" aria-label="Menú principal">
+          @if (account.role !== 'CONSULTA') {
+          <ng-container [ngTemplateOutlet]="workspaceActions" />
+          }
+          <ng-container [ngTemplateOutlet]="accountActions" />
+        </nav>
+      </div>
+    </dialog>
     }
   </div>
 </header>
+
+<ng-template #accountActions>
+  <button
+    [disabled]="busy()"
+    [attr.aria-current]="view() === 'account' ? 'page' : null"
+    (click)="navigate('account')"
+  >
+    Mi cuenta
+  </button>
+  <button [disabled]="busy()" (click)="logout()">Cerrar sesión</button>
+</ng-template>
 
 <div
   class="app-layout"
@@ -22,6 +56,10 @@
 >
   @if (user(); as account) { @if (account.role !== 'CONSULTA') {
   <nav class="workspace-nav" aria-label="Menú principal">
+    <ng-container [ngTemplateOutlet]="workspaceActions" />
+  </nav>
+  } }
+  <ng-template #workspaceActions>
     <button
       class="primary deliveries-nav"
       [disabled]="busy()"
@@ -44,7 +82,7 @@
     >
       Productos
     </button>
-    @if (account.role === 'ADMIN') {
+    @if (user()?.role === 'ADMIN') {
     <button
       [disabled]="busy()"
       [attr.aria-current]="view() === 'payments' ? 'page' : null"
@@ -60,8 +98,7 @@
       Usuarios
     </button>
     }
-  </nav>
-  } }
+  </ng-template>
 
   <main>
     @if (error()) {
@@ -113,7 +150,7 @@
           <input
             #password
             type="password"
-            minlength="12"
+            minlength="5"
             maxlength="128"
             autocomplete="new-password"
             required
@@ -209,7 +246,7 @@
           <input
             #replacement
             type="password"
-            minlength="12"
+            minlength="5"
             maxlength="128"
             autocomplete="new-password"
             required
@@ -219,7 +256,7 @@
           <input
             #confirmation
             type="password"
-            minlength="12"
+            minlength="5"
             maxlength="128"
             autocomplete="new-password"
             required

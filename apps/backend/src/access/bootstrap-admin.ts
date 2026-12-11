@@ -29,7 +29,7 @@ try {
   console.error(
     error instanceof Error && error.message.startsWith('Ya existe')
       ? error.message
-      : 'Verifica la conexión, el correo y la contraseña de al menos 12 caracteres.',
+      : 'Verifica la conexión, el correo y la contraseña de al menos 5 caracteres.',
   );
   process.exitCode = 1;
 } finally {

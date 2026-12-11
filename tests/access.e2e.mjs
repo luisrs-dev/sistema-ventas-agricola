@@ -21,7 +21,8 @@ test('login, refresh reuse, password changes and role enforcement against MySQL'
   const workerName = `Worker-${fixture}`;
   const productName = `Product-${fixture}`;
   const password = randomUUID();
-  const replacement = randomUUID();
+  const operatorPassword = 'abcde';
+  const replacement = 'fghij';
   context.after(async () => {
     try {
       await db.$transaction([
@@ -122,14 +123,24 @@ test('login, refresh reuse, password changes and role enforcement against MySQL'
     403,
   );
   const admin = await login(adminEmail, password);
+  const tooShort = await request('users', {
+    method: 'POST',
+    token: admin.accessToken,
+    body: { email: operatorEmail, password: 'abcd', role: 'SUPERVISOR' },
+  });
+  assert.equal(tooShort.status, 400);
   const create = await request('users', {
     method: 'POST',
     token: admin.accessToken,
-    body: { email: operatorEmail, password, role: 'SUPERVISOR' },
+    body: {
+      email: operatorEmail,
+      password: operatorPassword,
+      role: 'SUPERVISOR',
+    },
   });
   assert.equal(create.status, 201);
   const operatorId = (await create.json()).id;
-  const operator = await login(operatorEmail, password);
+  const operator = await login(operatorEmail, operatorPassword);
   assert.equal(
     (await request('users', { token: operator.accessToken })).status,
     403,
@@ -570,11 +581,11 @@ test('login, refresh reuse, password changes and role enforcement against MySQL'
     401,
   );
 
-  const second = await login(operatorEmail, password);
+  const second = await login(operatorEmail, operatorPassword);
   const changed = await request('auth/change-password', {
     method: 'POST',
     token: second.accessToken,
-    body: { currentPassword: password, newPassword: replacement },
+    body: { currentPassword: operatorPassword, newPassword: replacement },
   });
   assert.equal(changed.status, 204);
   assert.equal(

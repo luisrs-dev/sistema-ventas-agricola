@@ -1,6 +1,6 @@
 # UX móvil y guía visual
 
-En escritorio, mostrar la navegación operativa en un menú lateral izquierdo. En teléfono, ubicarla sobre el contenido. Destacar Entregas como acción principal y mantener Mi cuenta y Cerrar sesión en la barra superior. Al iniciar o recuperar la sesión, abrir Registrar entrega para Administración y Supervisión, y Mi cuenta para Consulta.
+En escritorio, mostrar la navegación operativa en un menú lateral izquierdo y mantener Mi cuenta y Cerrar sesión en la barra superior. En teléfono, reunir esas acciones en un panel lateral que se abre desde el botón Menú. Destacar Entregas como acción principal. Al iniciar o recuperar la sesión, abrir Registrar entrega para Administración y Supervisión, y Mi cuenta para Consulta.
 
 Propuesta visual con verde principal `#24593B`, fondo `#F6F8F4`, superficie blanca, texto `#1D2820`, alerta `#8C3615` y tipografía de sistema para evitar descarga inicial. Espaciado de 4, 8, 12, 16, 24 y 32 px. Botón primario para la acción de cada pantalla y objetivos táctiles de al menos 44 px. Campos con etiqueta persistente y error debajo. Selectores con búsqueda para trabajador y producto. Tablas en escritorio y tarjetas móviles con campos prioritarios. Diálogos con foco controlado para confirmación de pago. Badges con texto y avisos accesibles para carga, vacío, error y éxito.
 

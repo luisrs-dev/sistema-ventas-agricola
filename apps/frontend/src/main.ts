@@ -1,4 +1,5 @@
-import { Component, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, ElementRef, signal, viewChild } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { SessionApi, type Role, type User } from './session';
 import { Catalog } from './catalog';
@@ -11,7 +12,7 @@ type View =
 @Component({
   selector: 'app-root',
   templateUrl: './app.html',
-  imports: [Catalog, Production, PaymentsPage],
+  imports: [Catalog, Production, PaymentsPage, NgTemplateOutlet],
 })
 class App {
   protected readonly user = signal<User | null>(null);
@@ -29,6 +30,8 @@ class App {
     CONSULTA: 'Consulta',
   };
   protected readonly api = new SessionApi();
+  protected readonly mobileMenu =
+    viewChild<ElementRef<HTMLDialogElement>>('mobileMenu');
 
   constructor() {
     void this.run(async () => this.openSession(await this.api.refresh()));
@@ -72,6 +75,7 @@ class App {
   }
 
   protected logout() {
+    this.mobileMenu()?.nativeElement.close();
     void this.run(async () => {
       await this.api.logout();
       this.user.set(null);
@@ -80,10 +84,17 @@ class App {
   }
 
   protected navigate(view: View) {
+    this.mobileMenu()?.nativeElement.close();
     this.view.set(view);
     this.error.set('');
     this.notice.set('');
     if (view === 'users') this.loadPage(1);
+  }
+
+  protected closeMenuOnDesktop() {
+    if (!window.matchMedia('(max-width: 48rem)').matches) {
+      this.mobileMenu()?.nativeElement.close();
+    }
   }
 
   protected expireSession() {
