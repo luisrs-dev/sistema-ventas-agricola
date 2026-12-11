@@ -15,6 +15,7 @@ import {
 import { parseBody } from '../access/credentials.js';
 import { getDatabase } from '../access/database.js';
 import { ProductCategory, type Product } from '../generated/prisma/client.js';
+import { decimal } from '../production/production-input.js';
 import { CatalogAccess } from './catalog-access.js';
 import {
   listOptions,
@@ -24,9 +25,18 @@ import {
   readText,
 } from './catalog-input.js';
 
-const fields = ['name', 'category', 'description'];
+const fields = ['name', 'category', 'description', 'suggestedPricePerKg'];
 function present(product: Product) {
-  return { ...product, id: product.id.toString() };
+  return {
+    ...product,
+    id: product.id.toString(),
+    suggestedPricePerKg: product.suggestedPricePerKg?.toFixed(2) ?? null,
+  };
+}
+function suggestedPrice(value: unknown) {
+  return value === undefined || value === null
+    ? value
+    : decimal(value, 2, 'el precio sugerido por kilo');
 }
 function category(value: unknown) {
   if (
@@ -68,10 +78,24 @@ export class ProductsController {
         skip,
         take,
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        include: {
+          productionRecords: {
+            where: { voidedAt: null },
+            orderBy: [{ productionDate: 'desc' }, { id: 'desc' }],
+            take: 1,
+            select: { appliedRate: true },
+          },
+        },
       }),
       db.product.count({ where }),
     ]);
-    return { items: items.map(present), totalCount };
+    return {
+      items: items.map(({ productionRecords, ...product }) => ({
+        ...present(product),
+        latestPricePerKg: productionRecords[0]?.appliedRate.toFixed(2) ?? null,
+      })),
+      totalCount,
+    };
   }
 
   @Post()
@@ -84,6 +108,7 @@ export class ProductsController {
           name: readText(body.name, 120, 'nombre'),
           category: category(body.category),
           description: optionalText(body.description, 500, 'descripción'),
+          suggestedPricePerKg: suggestedPrice(body.suggestedPricePerKg),
         },
       })
       .catch(mapError);
@@ -111,6 +136,7 @@ export class ProductsController {
           category:
             body.category === undefined ? undefined : category(body.category),
           description: optionalText(body.description, 500, 'descripción'),
+          suggestedPricePerKg: suggestedPrice(body.suggestedPricePerKg),
           active: readActive(body.active),
         },
       })

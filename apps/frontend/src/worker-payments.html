@@ -1,0 +1,178 @@
+<div
+  class="catalog-actions payments-sections"
+  role="group"
+  aria-label="Información del trabajador"
+>
+  <button
+    type="button"
+    [attr.aria-pressed]="section() === 'pending'"
+    (click)="section.set('pending')"
+  >
+    Entregas pendientes
+  </button>
+  <button
+    type="button"
+    [attr.aria-pressed]="section() === 'history'"
+    (click)="section.set('history')"
+  >
+    Historial de pagos
+  </button>
+</div>
+@if (error()) {
+<p class="message error" role="alert">{{ error() }}</p>
+} @if (notice()) {
+<p class="message" role="status">{{ notice() }}</p>
+} @if (busy()) {
+<p role="status">Cargando…</p>
+}
+<section
+  class="panel"
+  [hidden]="section() !== 'pending'"
+  aria-label="Entregas pendientes"
+>
+  <div class="catalog-heading">
+    <h2>Saldo pendiente</h2>
+    <button
+      type="button"
+      [disabled]="busy() || !!pending()"
+      (click)="refresh()"
+    >
+      Actualizar
+    </button>
+  </div>
+  @if (balance(); as current) { @if (current.items.length === 0) {
+  <p>Este trabajador no tiene entregas pendientes.</p>
+  } @else {
+  <div class="pending-balance">
+    <strong>{{ amount(current.total) }}</strong>
+    <span
+      >{{ current.items.length }} {{ current.items.length === 1 ? 'entrega
+      pendiente' : 'entregas pendientes' }}</span
+    >
+  </div>
+  @if (pending()) {
+  <button type="button" class="primary" [disabled]="busy()" (click)="retry()">
+    Reintentar registro de pago
+  </button>
+  } @else if (confirming()) {
+  <form (submit)="confirm($event, paidOn.value, method.value)">
+    <div class="catalog-fields">
+      <label
+        >Fecha efectiva<input
+          #paidOn
+          type="date"
+          [value]="today"
+          [max]="today"
+          required
+      /></label>
+      <label
+        >Medio de pago<select #method>
+          <option value="CASH">Efectivo</option>
+          <option value="TRANSFER">Transferencia</option>
+          <option value="OTHER">Otro</option>
+        </select></label
+      >
+    </div>
+    <div class="catalog-actions">
+      <button class="primary" [disabled]="busy()" type="submit">
+        Confirmar pago de {{ amount(current.total) }}
+      </button>
+      <button type="button" [disabled]="busy()" (click)="confirming.set(false)">
+        Cancelar
+      </button>
+    </div>
+  </form>
+  } @else {
+  <button
+    type="button"
+    class="primary"
+    [disabled]="busy()"
+    (click)="confirming.set(true)"
+  >
+    Pagar saldo completo
+  </button>
+  }
+  <div
+    class="pending-deliveries"
+    role="region"
+    aria-label="Lista de entregas pendientes"
+    tabindex="0"
+  >
+    <ul class="user-list">
+      @for (item of current.items; track item.productionId) {
+      <li>
+        <div>
+          <strong>{{ item.productName }}</strong><br />{{ item.productionDate }}
+          · {{ decimal(item.quantity) }} kg × {{ decimal(item.appliedRate) }}
+          CLP/kg
+        </div>
+        <strong>{{ amount(item.generatedAmount) }}</strong>
+      </li>
+      }
+    </ul>
+  </div>
+  } }
+</section>
+<section class="panel" [hidden]="section() !== 'history'">
+  <h2>Historial de pagos</h2>
+  <p>
+    {{ paymentCount() }} {{ paymentCount() === 1 ? 'pago registrado' : 'pagos
+    registrados' }}
+  </p>
+  <ul class="user-list">
+    @for (payment of history(); track payment.id) {
+    <li>
+      <div>
+        <strong>{{ amount(payment.amountPaid) }}</strong><br />{{ payment.paidOn
+        }} · {{ methods[payment.method] }}
+      </div>
+      <button
+        type="button"
+        [disabled]="busy()"
+        (click)="showDetail(payment.id)"
+      >
+        Ver entregas pagadas
+      </button>
+    </li>
+    }
+  </ul>
+  @if (paymentCount() > 25) {
+  <div class="pager">
+    <button
+      [disabled]="busy() || page() <= 1"
+      (click)="showHistory(page() - 1)"
+    >
+      Anterior
+    </button>
+    <span>Página {{ page() }}</span>
+    <button
+      [disabled]="busy() || page() * 25 >= paymentCount()"
+      (click)="showHistory(page() + 1)"
+    >
+      Siguiente
+    </button>
+  </div>
+  } @if (detail(); as payment) {
+  <div class="message">
+    <h3>Detalle del pago</h3>
+    <p>
+      {{ payment.receipt.workerName }} · {{ payment.paidOn }} · {{
+      amount(payment.amountPaid) }}
+    </p>
+    <p>Folio {{ payment.folio }}</p>
+    <ul class="user-list">
+      @for (item of payment.items; track item.productionId) {
+      <li>
+        <div>
+          <strong>{{ item.productName }}</strong><br />{{ item.productionDate }}
+          · {{ decimal(item.quantity) }} kg × {{ decimal(item.appliedRate) }}
+          CLP/kg
+        </div>
+        <strong>{{ amount(item.generatedAmount) }}</strong>
+      </li>
+      }
+    </ul>
+    <button type="button" (click)="detail.set(null)">Cerrar detalle</button>
+  </div>
+  }
+</section>

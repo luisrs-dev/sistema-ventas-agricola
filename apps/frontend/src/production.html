@@ -1,28 +1,12 @@
-<div class="catalog-heading">
-  <h1>Entregas</h1>
-  <div class="catalog-actions" aria-label="Entregas">
-    <button
-      [disabled]="busy() || section() === 'capture'"
-      (click)="open('capture')"
-    >
-      Registrar
-    </button>
-    <button [disabled]="busy() || section() === 'list'" (click)="open('list')">
-      Historial de entregas
-    </button>
-  </div>
-</div>
-
+<h1>Registrar entrega</h1>
 @if (error()) {
 <p class="message error" role="alert">{{ error() }}</p>
-} @if (notice()) {
-<p class="message" role="status">{{ notice() }}</p>
+
 } @if (busy()) {
 <p role="status">Procesando…</p>
 }
 
-<section class="panel" [hidden]="section() !== 'capture'">
-  <h2>Registrar entrega</h2>
+<section class="panel delivery-capture" aria-label="Registro de entrega">
   @if (saved(); as record) {
   <p class="message" role="status">
     Entrega guardada · {{ record.workerName }} · {{ record.productName }} · {{
@@ -30,85 +14,87 @@
   </p>
   }
   <div class="catalog-fields">
-    <div>
-      <form
-        class="catalog-filter"
-        (submit)="search($event, 'workers', workerQuery.value)"
+    @for (picker of pickers; track picker.kind) {
+    <div class="delivery-picker">
+      <label [for]="'delivery-' + picker.kind + '-search'"
+        >{{ picker.label }}</label
       >
-        <label
-          >Buscar trabajador
-          <input
-            id="delivery-worker-search"
-            #workerQuery
-            type="search"
-            maxlength="120"
-            [disabled]="!!pending()"
-        /></label>
-        <button type="submit" [disabled]="busy() || !!pending()">Buscar</button>
-      </form>
-      @if (worker(); as selected) {
-      <p>Trabajador: <strong>{{ selected.label }}</strong></p>
-      } @if (workers().length) {
-      <label
-        >Resultados de trabajadores
-        <select
-          #workerResult
-          [disabled]="!!pending()"
-          (change)="worker.set(workers()[workerResult.selectedIndex - 1] ?? null)"
+      <input
+        [id]="'delivery-' + picker.kind + '-search'"
+        #pickerInput
+        type="text"
+        role="combobox"
+        aria-autocomplete="list"
+        autocomplete="off"
+        [attr.aria-controls]="'delivery-' + picker.kind + '-options'"
+        [attr.aria-expanded]="openPicker() === picker.kind"
+        [attr.aria-activedescendant]="openPicker() === picker.kind && activeOption() >= 0 ? 'delivery-' + picker.kind + '-option-' + activeOption() : null"
+        [placeholder]="picker.placeholder"
+        maxlength="120"
+        [value]="query(picker.kind)()"
+        [disabled]="!!pending()"
+        (focus)="openOptions(picker.kind)"
+        (click)="openOptions(picker.kind)"
+        (input)="changeQuery(picker.kind, pickerInput.value)"
+        (keydown)="pickerKeydown($event, picker.kind)"
+        (blur)="closeOptions()"
+      />
+      <div class="delivery-options" [hidden]="openPicker() !== picker.kind">
+        @if (openPicker() === picker.kind) { @if (optionsLoading()) {
+        <p role="status">Buscando…</p>
+        } @else if (optionsError()) {
+        <p role="alert">{{ optionsError() }}</p>
+        } @else if (!options().length) {
+        <p role="status">{{ picker.empty }}</p>
+        } }
+        <ul
+          [id]="'delivery-' + picker.kind + '-options'"
+          role="listbox"
+          [attr.aria-label]="picker.label"
         >
-          <option>Seleccionar</option>
-          @for (choice of workers(); track choice.id) {
-          <option [selected]="choice.id === worker()?.id">
+          @if (openPicker() === picker.kind) { @for (choice of options(); track
+          choice.id; let index = $index) {
+          <li
+            role="option"
+            [id]="'delivery-' + picker.kind + '-option-' + index"
+            [attr.aria-selected]="activeOption() === index || selected(picker.kind)?.id === choice.id"
+            [class.highlighted]="activeOption() === index"
+            (mousedown)="$event.preventDefault()"
+            (click)="selectOption(picker.kind, choice)"
+          >
             {{ choice.label }}
-          </option>
-          }
-        </select></label
-      >
-      }
+          </li>
+          } }
+        </ul>
+      </div>
     </div>
-    <div>
-      <form
-        class="catalog-filter"
-        (submit)="search($event, 'products', productQuery.value)"
-      >
-        <label
-          >Buscar fruta o verdura
-          <input
-            #productQuery
-            type="search"
-            maxlength="120"
-            [disabled]="!!pending()"
-        /></label>
-        <button type="submit" [disabled]="busy() || !!pending()">Buscar</button>
-      </form>
-      @if (product(); as selected) {
-      <p>Producto: <strong>{{ selected.label }}</strong></p>
-      } @if (products().length) {
-      <label
-        >Resultados de productos
-        <select
-          #productResult
-          [disabled]="!!pending()"
-          (change)="product.set(products()[productResult.selectedIndex - 1] ?? null)"
-        >
-          <option>Seleccionar</option>
-          @for (choice of products(); track choice.id) {
-          <option [selected]="choice.id === product()?.id">
-            {{ choice.label }}
-          </option>
-          }
-        </select></label
-      >
-      }
-    </div>
+    }
   </div>
   <form
     class="delivery-form"
     #delivery
-    (submit)="capture($event, delivery, quantity, rate, notes)"
+    (submit)="capture($event, delivery, quantity, notes)"
   >
     <fieldset [disabled]="!!pending()">
-      <div class="catalog-fields">
+      <div class="weight-entry">
+        <label for="delivery-quantity">Kilos entregados</label>
+        <div class="weight-control">
+          <input
+            id="delivery-quantity"
+            [value]="draftQuantity()"
+            (input)="draftQuantity.set(quantity.value)"
+            name="quantity"
+            #quantity
+            inputmode="decimal"
+            aria-describedby="delivery-weight-unit"
+            placeholder="0,000"
+            maxlength="13"
+            required
+          />
+          <span id="delivery-weight-unit">kg</span>
+        </div>
+      </div>
+      <div class="catalog-fields delivery-details">
         <label
           >Fecha de entrega
           <input
@@ -120,28 +106,42 @@
             required
         /></label>
         <label
-          >Kilos
-          <input
-            name="quantity"
-            #quantity
-            inputmode="decimal"
-            maxlength="13"
-            required
-        /></label>
-        <label
           >Precio por kilo (CLP)
           <input
             name="appliedRate"
             #rate
+            id="delivery-rate"
+            [value]="draftRate()"
+            (input)="draftRate.set(rate.value)"
             inputmode="decimal"
             maxlength="13"
             required
         /></label>
       </div>
-      <label
-        >Observaciones (opcional)
-        <textarea name="notes" #notes rows="2" maxlength="500"></textarea>
-      </label>
+      <div class="delivery-estimate" aria-live="polite">
+        <strong>Importe estimado</strong>
+        @if (estimatedAmount(); as estimate) {
+        <span
+          >{{ decimal(draftQuantity().trim()) }} kg × {{
+          decimal(draftRate().trim()) }} CLP/kg</span
+        >
+        <output for="delivery-quantity delivery-rate"
+          >{{ amount(estimate) }}</output
+        >
+        } @else {
+        <output for="delivery-quantity delivery-rate">—</output>
+        }
+      </div>
+      <details class="delivery-notes">
+        <summary>Observaciones (opcional)</summary>
+        <textarea
+          aria-label="Observaciones"
+          name="notes"
+          #notes
+          rows="2"
+          maxlength="500"
+        ></textarea>
+      </details>
     </fieldset>
     @if (!pending()) {
     <button class="primary" type="submit" [disabled]="busy()">
@@ -152,147 +152,10 @@
       class="primary"
       type="button"
       [disabled]="busy()"
-      (click)="retry(quantity, rate, notes)"
+      (click)="retry(quantity, notes)"
     >
       Reintentar guardado
     </button>
     }
   </form>
 </section>
-
-@if (section() === 'list') { @if (editing(); as item) {
-<section class="panel">
-  <h2>Corregir entrega</h2>
-  <p>{{ item.workerName }} · {{ item.productName }}</p>
-  <form #correction (submit)="correct($event, correction, item)">
-    <div class="catalog-fields">
-      <label
-        >Fecha de entrega
-        <input
-          type="date"
-          name="productionDate"
-          [value]="item.productionDate"
-          [max]="today()"
-          required
-      /></label>
-      <label
-        >Kilos
-        <input
-          name="quantity"
-          inputmode="decimal"
-          maxlength="13"
-          [value]="decimal(item.quantity)"
-          required
-      /></label>
-      <label
-        >Precio por kilo (CLP)
-        <input
-          name="appliedRate"
-          inputmode="decimal"
-          maxlength="13"
-          [value]="decimal(item.appliedRate)"
-          required
-      /></label>
-    </div>
-    <label
-      >Observaciones
-      <textarea
-        name="notes"
-        rows="2"
-        maxlength="500"
-        [value]="item.notes ?? ''"
-      ></textarea>
-    </label>
-    <div class="catalog-actions">
-      <button class="primary" type="submit" [disabled]="busy()">
-        Guardar corrección
-      </button>
-      <button type="button" (click)="editing.set(null)" [disabled]="busy()">
-        Cancelar
-      </button>
-    </div>
-  </form>
-</section>
-} @if (voiding(); as item) {
-<section class="panel">
-  <h2>Anular entrega</h2>
-  <p>
-    {{ item.workerName }} · {{ item.productName }} · {{
-    amount(item.generatedAmount) }}
-  </p>
-  <form (submit)="voidDelivery($event, item, reason.value)">
-    <label
-      >Motivo <textarea #reason rows="2" maxlength="500" required></textarea>
-    </label>
-    <div class="catalog-actions">
-      <button class="primary" type="submit" [disabled]="busy()">
-        Confirmar anulación
-      </button>
-      <button type="button" (click)="voiding.set(null)" [disabled]="busy()">
-        Cancelar
-      </button>
-    </div>
-  </form>
-</section>
-}
-<section class="panel">
-  <h2>Historial de entregas</h2>
-  <form class="catalog-filter" #filters (submit)="filter($event, filters)">
-    <label>Desde <input name="from" type="date" /></label>
-    <label>Hasta <input name="to" type="date" /></label>
-    <label
-      >Estado
-      <select name="status">
-        <option value="active">Vigentes</option>
-        <option value="inactive">Anuladas</option>
-        <option value="all">Todas</option>
-      </select></label
-    >
-    <button type="submit" [disabled]="busy()">Filtrar</button>
-  </form>
-  @if (!busy() && !records().length) {
-  <p>No se encontraron entregas.</p>
-  }
-  <ul class="user-list">
-    @for (item of records(); track item.id) {
-    <li>
-      <div>
-        <strong>{{ item.workerName }} · {{ item.productName }}</strong><br />
-        {{ item.productionDate }} · {{ decimal(item.quantity) }} kg · {{
-        decimal(item.appliedRate) }} CLP/kg · {{ amount(item.generatedAmount) }}
-        @if (item.voidedAt) { · Anulada } @if (item.notes) { <br />{{ item.notes
-        }} }
-      </div>
-      @if (admin() && !item.voidedAt) {
-      <button
-        [disabled]="busy()"
-        (click)="voiding.set(null); editing.set(item)"
-      >
-        Corregir
-      </button>
-      <button
-        [disabled]="busy()"
-        (click)="editing.set(null); voiding.set(item)"
-      >
-        Anular
-      </button>
-      }
-    </li>
-    }
-  </ul>
-  @if (total() > 25) {
-  <div class="pager">
-    <button [disabled]="busy() || page() <= 1" (click)="load(page() - 1)">
-      Anterior
-    </button>
-    <span>Página {{ page() }}</span>
-    <button
-      [disabled]="busy() || page() * 25 >= total()"
-      (click)="load(page() + 1)"
-    >
-      Siguiente
-    </button>
-  </div>
-  }
-</section>
-}

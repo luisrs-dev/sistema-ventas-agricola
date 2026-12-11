@@ -13,6 +13,7 @@
     "test": "pnpm --filter backend test",
     "test:e2e": "pnpm build && node --test tests/*.e2e.mjs",
     "db:migrate": "pnpm --filter backend db:migrate",
+    "deploy": "node scripts/deploy.mjs",
     "admin:create": "pnpm --filter backend admin:create"
   },
   "devDependencies": {

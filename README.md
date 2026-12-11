@@ -4,7 +4,9 @@ Sistema para registrar cosechas por trabajador y producto, conservar la tarifa a
 
 El MVP cuenta con acceso, catálogos y registro de entregas hasta la Fase 4. Tras iniciar sesión, Administración y Supervisión pueden usar **Trabajadores** y **Entregas**. En **Productos**, Administración edita el catálogo y Supervisión puede consultarlo.
 
-En **Entregas**, selecciona trabajador y producto, ingresa kilos y precio por kilo, y guarda. Si se interrumpe la conexión, mantén abierta la página y usa **Reintentar guardado** para recuperar la confirmación de esa captura. Desde el historial, Administración puede corregir o anular entregas.
+En **Productos**, Administración puede definir el precio sugerido por kilo de cada fruta o verdura. En **Entregas**, selecciona trabajador y producto, ingresa los kilos y confirma o ajusta el precio sugerido antes de guardar. Si se interrumpe la conexión, mantén abierta la página y usa **Reintentar guardado** para recuperar la confirmación de esa captura. Administración puede corregir o anular entregas pendientes mediante la API.
+
+En **Pagos**, Administración selecciona al trabajador por nombre o apellido. **Entregas pendientes** muestra el saldo completo y permite registrar su pago. **Historial de pagos** muestra los pagos anteriores y el detalle de las entregas incluidas en cada uno.
 
 ## Desarrollo local
 
@@ -65,5 +67,5 @@ Si usas Node.js portátil, ejecuta el comando de creación como `npm.cmd exec --
 | Persistencia y contratos | [Modelo de datos](docs/database/data-model.md), [API](docs/api/api-design.md) |
 | Pantallas y uso móvil | [Guía UX](docs/ux/ui-guidelines.md) |
 | Entregas | [Plan](docs/roadmap/implementation-plan.md), [Backlog](docs/roadmap/backlog.md) |
-| Calidad y operación | [Seguridad](docs/security/security-guidelines.md), [Pruebas](docs/testing/testing-strategy.md), [Despliegue](docs/deployment/deployment-guide.md) |
+| Calidad y operación | [Seguridad](docs/security/security-guidelines.md), [Pruebas](docs/testing/testing-strategy.md), [Despliegue con `pnpm deploy`](docs/deployment/deployment-guide.md) |
 | Trabajo con Codex | [AGENTS.md](AGENTS.md) |

@@ -3,21 +3,22 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { SessionApi, type Role, type User } from './session';
 import { Catalog } from './catalog';
 import { Production } from './production';
+import { PaymentsPage } from './payments-page';
 
 type View =
-  'home' | 'users' | 'account' | 'workers' | 'products' | 'deliveries';
+  'users' | 'account' | 'workers' | 'products' | 'deliveries' | 'payments';
 
 @Component({
   selector: 'app-root',
   templateUrl: './app.html',
-  imports: [Catalog, Production],
+  imports: [Catalog, Production, PaymentsPage],
 })
 class App {
   protected readonly user = signal<User | null>(null);
   protected readonly busy = signal(true);
   protected readonly error = signal('');
   protected readonly notice = signal('');
-  protected readonly view = signal<View>('home');
+  protected readonly view = signal<View>('deliveries');
   protected readonly users = signal<User[]>([]);
   protected readonly page = signal(1);
   protected readonly total = signal(0);
@@ -30,7 +31,12 @@ class App {
   protected readonly api = new SessionApi();
 
   constructor() {
-    void this.run(async () => this.user.set(await this.api.refresh()));
+    void this.run(async () => this.openSession(await this.api.refresh()));
+  }
+
+  private openSession(user: User | null) {
+    this.view.set(user?.role === 'CONSULTA' ? 'account' : 'deliveries');
+    this.user.set(user);
   }
 
   private async run(action: () => Promise<void>) {
@@ -61,8 +67,7 @@ class App {
     const value = password.value;
     password.value = '';
     void this.run(async () => {
-      this.user.set(await this.api.login(email, value));
-      this.view.set('home');
+      this.openSession(await this.api.login(email, value));
     });
   }
 

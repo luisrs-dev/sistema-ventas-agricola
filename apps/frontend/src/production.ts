@@ -1,46 +1,89 @@
-import { Component, input, output, signal } from '@angular/core';
+import {
+  Component,
+  OnDestroy,
+  computed,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { ApiError, type SessionApi } from './session';
 
+type PickerKind = 'workers' | 'products';
 type Choice = { id: string; label: string };
 type WorkerChoice = { id: string; firstNames: string; lastNames: string };
-type ProductChoice = { id: string; name: string };
-type Delivery = {
+type ProductChoice = {
   id: string;
+  name: string;
+  suggestedPricePerKg: string | null;
+  latestPricePerKg: string | null;
+};
+type ProductOption = Choice &
+  Pick<ProductChoice, 'suggestedPricePerKg' | 'latestPricePerKg'>;
+type Delivery = {
   workerName: string;
   productName: string;
-  productionDate: string;
-  quantity: string;
-  appliedRate: string;
   generatedAmount: string;
-  version: number;
-  voidedAt: string | null;
-  notes: string | null;
 };
 type FormValues = Record<string, FormDataEntryValue>;
 
+function scaledDecimal(value: string, decimals: number) {
+  const normalized = value.trim().replace(',', '.');
+  if (
+    !new RegExp(`^\\d{1,${12 - decimals}}(?:\\.\\d{1,${decimals}})?$`).test(
+      normalized,
+    )
+  )
+    return null;
+  const [whole, fraction = ''] = normalized.split('.');
+  const units = BigInt(whole + fraction.padEnd(decimals, '0'));
+  return units > 0n ? units : null;
+}
+
 @Component({ selector: 'app-production', templateUrl: './production.html' })
-export class Production {
+export class Production implements OnDestroy {
   readonly api = input.required<SessionApi>();
   readonly admin = input.required<boolean>();
   readonly sessionEnded = output<void>();
-  protected readonly section = signal<'capture' | 'list'>('capture');
-  protected readonly workers = signal<Choice[]>([]);
-  protected readonly products = signal<Choice[]>([]);
+  protected readonly pickers = [
+    {
+      kind: 'workers',
+      label: 'Trabajador',
+      placeholder: 'Escribe un nombre o apellido',
+      empty: 'No se encontraron trabajadores activos.',
+    },
+    {
+      kind: 'products',
+      label: 'Fruta o verdura',
+      placeholder: 'Escribe el nombre del producto',
+      empty: 'No se encontraron productos activos.',
+    },
+  ] as const;
+  protected readonly options = signal<(Choice | ProductOption)[]>([]);
+  protected readonly workerQuery = signal('');
+  protected readonly productQuery = signal('');
+  protected readonly openPicker = signal<PickerKind | null>(null);
+  protected readonly optionsLoading = signal(false);
+  protected readonly optionsError = signal('');
+  protected readonly activeOption = signal(-1);
+  private searchTimer?: ReturnType<typeof setTimeout>;
+  private searchRevision = 0;
   protected readonly worker = signal<Choice | null>(null);
-  protected readonly product = signal<Choice | null>(null);
+  protected readonly product = signal<ProductOption | null>(null);
+  protected readonly draftRate = signal('');
+  protected readonly draftQuantity = signal('');
+  protected readonly estimatedAmount = computed(() => {
+    const quantity = scaledDecimal(this.draftQuantity(), 3);
+    const rate = scaledDecimal(this.draftRate(), 2);
+    if (quantity === null || rate === null) return null;
+    // Kilos en milésimas y precio en centésimas. Redondeo al peso, mitad hacia arriba.
+    return ((quantity * rate + 50_000n) / 100_000n).toString();
+  });
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  protected readonly notice = signal('');
   protected readonly saved = signal<Delivery | null>(null);
   protected readonly pending = signal<{ key: string; body: FormValues } | null>(
     null,
   );
-  protected readonly records = signal<Delivery[]>([]);
-  protected readonly editing = signal<Delivery | null>(null);
-  protected readonly voiding = signal<Delivery | null>(null);
-  protected readonly page = signal(1);
-  protected readonly total = signal(0);
-  private filters = new URLSearchParams();
   private readonly money = new Intl.NumberFormat('es-CL', {
     style: 'currency',
     currency: 'CLP',
@@ -63,7 +106,6 @@ export class Production {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
-    this.notice.set('');
     try {
       await action();
     } catch (error) {
@@ -81,33 +123,131 @@ export class Production {
     }
   }
 
-  protected search(
-    event: SubmitEvent,
-    kind: 'workers' | 'products',
-    query: string,
-  ) {
-    event.preventDefault();
-    void this.run(async () => {
-      const params = new URLSearchParams({ q: query.trim() });
-      if (kind === 'workers') {
-        const result = await this.api().call<{ items: WorkerChoice[] }>(
-          'workers?' + params,
-        );
-        this.workers.set(
-          result.items.map(({ id, firstNames, lastNames }) => ({
-            id,
-            label: firstNames + ' ' + lastNames,
-          })),
-        );
-      } else {
-        const result = await this.api().call<{ items: ProductChoice[] }>(
-          'products?' + params,
-        );
-        this.products.set(
-          result.items.map(({ id, name }) => ({ id, label: name })),
-        );
-      }
-    });
+  ngOnDestroy() {
+    this.closeOptions();
+  }
+
+  protected openOptions(kind: PickerKind) {
+    if (this.pending() || this.openPicker() === kind) return;
+    this.openPicker.set(kind);
+    this.queueSearch(kind, this.selected(kind) ? '' : this.query(kind)(), 0);
+  }
+
+  protected closeOptions() {
+    this.openPicker.set(null);
+    clearTimeout(this.searchTimer);
+    this.searchRevision++;
+    this.activeOption.set(-1);
+  }
+
+  protected query(kind: PickerKind) {
+    return kind === 'workers' ? this.workerQuery : this.productQuery;
+  }
+
+  protected selected(kind: PickerKind) {
+    return kind === 'workers' ? this.worker() : this.product();
+  }
+
+  protected changeQuery(kind: PickerKind, value: string) {
+    if (kind === 'workers') {
+      this.worker.set(null);
+    } else {
+      if (this.product()) this.draftRate.set('');
+      this.product.set(null);
+    }
+    this.query(kind).set(value);
+    this.openPicker.set(kind);
+    this.queueSearch(kind, value, 180);
+  }
+
+  private queueSearch(kind: PickerKind, query: string, delay: number) {
+    clearTimeout(this.searchTimer);
+    const revision = ++this.searchRevision;
+    this.options.set([]);
+    this.activeOption.set(-1);
+    this.optionsLoading.set(true);
+    this.optionsError.set('');
+    this.searchTimer = setTimeout(() => {
+      void this.loadOptions(kind, query, revision);
+    }, delay);
+  }
+
+  private async loadOptions(kind: PickerKind, query: string, revision: number) {
+    try {
+      const params = new URLSearchParams({ q: query.trim(), status: 'active' });
+      const path = kind + '?' + params;
+      const options =
+        kind === 'workers'
+          ? (await this.api().call<{ items: WorkerChoice[] }>(path)).items.map(
+              ({ id, firstNames, lastNames }) => ({
+                id,
+                label: firstNames + ' ' + lastNames,
+              }),
+            )
+          : (await this.api().call<{ items: ProductChoice[] }>(path)).items.map(
+              ({ id, name, suggestedPricePerKg, latestPricePerKg }) => ({
+                id,
+                label: name,
+                suggestedPricePerKg,
+                latestPricePerKg,
+              }),
+            );
+      if (revision === this.searchRevision) this.options.set(options);
+    } catch (error) {
+      if (revision !== this.searchRevision) return;
+      this.optionsError.set(
+        error instanceof Error ? error.message : 'No se pudo cargar la lista.',
+      );
+    } finally {
+      if (revision === this.searchRevision) this.optionsLoading.set(false);
+    }
+  }
+
+  protected selectOption(kind: PickerKind, choice: Choice | ProductOption) {
+    if (kind === 'workers') {
+      this.worker.set(choice);
+    } else if ('suggestedPricePerKg' in choice) {
+      this.product.set(choice);
+      this.resetRate();
+    }
+    this.query(kind).set(choice.label);
+    this.closeOptions();
+    if (this.worker() && this.product() && !this.draftQuantity()) {
+      document.getElementById('delivery-quantity')?.focus();
+    }
+  }
+
+  protected pickerKeydown(event: KeyboardEvent, kind: PickerKind) {
+    if (event.key === 'Escape') {
+      if (this.openPicker() === kind) event.preventDefault();
+      this.closeOptions();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.openOptions(kind);
+      const last = this.options().length - 1;
+      if (last < 0) return;
+      const current = this.activeOption();
+      const next =
+        event.key === 'ArrowDown'
+          ? Math.min(last, current + 1)
+          : current < 0
+            ? last
+            : Math.max(0, current - 1);
+      this.activeOption.set(next);
+      document
+        .getElementById('delivery-' + kind + '-option-' + next)
+        ?.scrollIntoView({ block: 'nearest' });
+    } else if (event.key === 'Enter' && this.openPicker() === kind) {
+      event.preventDefault();
+      const choice = this.options()[this.activeOption()];
+      if (choice) this.selectOption(kind, choice);
+    }
+  }
+
+  private resetRate() {
+    const product = this.product();
+    const rate = product?.suggestedPricePerKg ?? product?.latestPricePerKg;
+    this.draftRate.set(rate ? this.decimal(rate) : '');
   }
 
   protected capture(
@@ -142,9 +282,12 @@ export class Production {
         this.pending.set(null);
         this.saved.set(result);
         this.worker.set(null);
+        this.workerQuery.set('');
         for (const field of clear) field.value = '';
+        this.draftQuantity.set('');
+        this.resetRate();
         requestAnimationFrame(() =>
-          document.getElementById('delivery-worker-search')?.focus(),
+          document.getElementById('delivery-workers-search')?.focus(),
         );
       } catch (error) {
         if (
@@ -159,77 +302,10 @@ export class Production {
     });
   }
 
-  protected open(section: 'capture' | 'list') {
-    this.section.set(section);
-    this.error.set('');
-    this.notice.set('');
-    if (section === 'list') this.load(1);
-  }
-
-  private async list(page: number) {
-    const params = new URLSearchParams(this.filters);
-    params.set('page', String(page));
-    const data = await this.api().call<{
-      items: Delivery[];
-      totalCount: number;
-    }>('production-records?' + params);
-    if (page > 1 && !data.items.length) {
-      await this.list(Math.max(1, Math.ceil(data.totalCount / 25)));
-      return;
-    }
-    this.records.set(data.items);
-    this.total.set(data.totalCount);
-    this.page.set(page);
-  }
-
-  protected load(page: number) {
-    void this.run(() => this.list(page));
-  }
-
-  protected filter(event: SubmitEvent, form: HTMLFormElement) {
-    event.preventDefault();
-    this.filters = new URLSearchParams();
-    new FormData(form).forEach((value, key) => {
-      if (typeof value === 'string' && value) this.filters.set(key, value);
-    });
-    this.load(1);
-  }
-
   private deliveryFields(form: HTMLFormElement) {
     const data = Object.fromEntries(new FormData(form));
     for (const key of ['quantity', 'appliedRate'])
       data[key] = String(data[key]).trim().replace(',', '.');
     return data;
-  }
-
-  protected correct(
-    event: SubmitEvent,
-    form: HTMLFormElement,
-    record: Delivery,
-  ) {
-    event.preventDefault();
-    void this.run(async () => {
-      await this.api().call('production-records/' + record.id, 'PATCH', {
-        ...this.deliveryFields(form),
-        version: record.version,
-      });
-      this.editing.set(null);
-      await this.list(this.page());
-      this.notice.set('Entrega corregida.');
-    });
-  }
-
-  protected voidDelivery(event: SubmitEvent, record: Delivery, reason: string) {
-    event.preventDefault();
-    void this.run(async () => {
-      await this.api().call(
-        'production-records/' + record.id + '/void',
-        'POST',
-        { version: record.version, reason },
-      );
-      this.voiding.set(null);
-      await this.list(this.page());
-      this.notice.set('Entrega anulada.');
-    });
   }
 }

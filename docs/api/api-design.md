@@ -15,6 +15,10 @@ Base `/api/v1`. Swagger describe DTOs, filtros, permisos y errores. Fechas civil
 
 Identificar permisos de lectura, captura retroactiva, corrección, anulación, consulta financiera y exportación en el backend. Confirmar el alcance de CONSULTA con el cliente.
 
+La ficha financiera requiere ADMIN. `GET /workers/{id}/balance` devuelve entregas pendientes, total CLP y una revisión del conjunto de IDs y versiones. `POST /workers/{id}/payments` recibe la revisión, `paidOn`, `method` y una cabecera `Idempotency-Key`. Devuelve 409 si cambió el conjunto revisado. `GET /workers/{id}/payments` lista los pagos y su cantidad total. `GET /payments/{id}` devuelve el folio y el desglose histórico de entregas incluidas.
+
+Los productos incluyen `suggestedPricePerKg` como cadena decimal positiva de hasta dos decimales o `null`. ADMIN lo configura mediante POST o PATCH. El listado también incluye `latestPricePerKg`, el precio de la entrega vigente más reciente según fecha e ID, o `null`. La captura propone el precio configurado y envía el valor confirmado como `appliedRate`.
+
 Entregas. El alta recibe `workerId`, `productId`, `productionDate`, `quantity`, `appliedRate` y `notes` opcional. Enviar una `Idempotency-Key` distinta para cada captura genuina y conservarla al reintentar su misma carga. El servidor devuelve el importe CLP por registro. La corrección recibe `version` y uno o más de fecha, kilos, precio y observaciones. Anular requiere `version` y `reason`. El listado acepta `from`, `to`, `workerId`, `productId`, `page` y `status` con valores `active`, `inactive` y `all`. Las fechas son inclusivas.
 
 Los listados de trabajadores y productos aceptan `q` para búsqueda por prefijo, `page` y `status` con valores `active` (predeterminado), `inactive` y `all`. Devuelven `items` y `totalCount`. El alta de trabajador requiere nombres, apellidos y fecha de ingreso. RUT, teléfono, dirección y observaciones son opcionales y quedan en la ficha individual. El alta de producto requiere nombre y categoría, con unidad inicial kg. Editar `active` permite desactivar o reactivar un registro y conserva su identificador.

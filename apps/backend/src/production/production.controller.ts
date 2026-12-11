@@ -1,3 +1,9 @@
+import {
+  authorizeProduction,
+  lockWorker,
+  requestKey,
+  writeProduction,
+} from './production-transaction.js';
 import { createHash } from 'node:crypto';
 import {
   BadRequestException,
@@ -14,11 +20,10 @@ import {
   Patch,
   Post,
   Query,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { parseBody } from '../access/credentials.js';
 import { getDatabase } from '../access/database.js';
-import { lockUsers, SessionService } from '../access/session.service.js';
+import { SessionService } from '../access/session.service.js';
 import {
   listOptions,
   optionalText,
@@ -37,6 +42,7 @@ import {
 const relations = {
   worker: { select: { firstNames: true, lastNames: true } },
   product: { select: { name: true } },
+  paymentItem: { select: { paymentId: true } },
 } as const;
 type Delivery = Prisma.ProductionRecordGetPayload<{
   include: typeof relations;
@@ -63,6 +69,7 @@ function present(row: Delivery) {
     workerName: row.worker.firstNames + ' ' + row.worker.lastNames,
     productName: row.product.name,
     notes: row.notes,
+    paid: row.paymentItem !== null,
     recordedAt: row.recordedAt.toISOString(),
   };
 }
@@ -77,20 +84,10 @@ function checkCaptureDate(value: string, role: string) {
     );
 }
 
-function requestKey(value: unknown) {
-  if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{16,80}$/.test(value))
-    throw new BadRequestException('Clave de guardado inválida');
-  return value;
-}
-
 function bodyId(value: unknown) {
   if (typeof value !== 'string')
     throw new BadRequestException('Identificador inválido');
   return readId(value);
-}
-
-async function lockWorker(tx: Prisma.TransactionClient, id: bigint) {
-  await tx.$queryRaw`SELECT id FROM workers WHERE id = ${id} FOR UPDATE`;
 }
 
 async function audit(
@@ -119,63 +116,6 @@ export class ProductionController {
     @Inject(SessionService) private readonly sessions: SessionService,
   ) {}
 
-  private async authorize(auth: string, adminOnly = false) {
-    const session = await this.sessions.authenticate(auth);
-    if (
-      session.user.role !== 'ADMIN' &&
-      (adminOnly || session.user.role !== 'SUPERVISOR')
-    )
-      throw new ForbiddenException();
-    return session;
-  }
-
-  private async write<T>(
-    auth: string,
-    adminOnly: boolean,
-    action: (
-      tx: Prisma.TransactionClient,
-      actorId: bigint,
-      role: string,
-    ) => Promise<T>,
-  ) {
-    const session = await this.authorize(auth, adminOnly);
-    for (let attempt = 0; ; attempt += 1) {
-      try {
-        return await getDatabase().$transaction(
-          async (tx) => {
-            await lockUsers(tx, session.userId);
-            const fresh = await tx.session.findUnique({
-              where: { id: session.id },
-              include: { user: true },
-            });
-            if (
-              !fresh?.user.active ||
-              fresh.revokedAt ||
-              fresh.expiresAt <= new Date()
-            )
-              throw new UnauthorizedException();
-            if (
-              fresh.user.role !== 'ADMIN' &&
-              (adminOnly || fresh.user.role !== 'SUPERVISOR')
-            )
-              throw new ForbiddenException();
-            return action(tx, fresh.userId, fresh.user.role);
-          },
-          { isolationLevel: 'ReadCommitted' },
-        );
-      } catch (error) {
-        if (
-          attempt >= 2 ||
-          !error ||
-          typeof error !== 'object' ||
-          !('code' in error) ||
-          error.code !== 'P2034'
-        )
-          throw error;
-      }
-    }
-  }
-
   @Get()
   async list(
     @Headers('authorization') auth: string,
@@ -186,7 +126,7 @@ export class ProductionController {
     @Query('workerId') workerId?: string,
     @Query('productId') productId?: string,
   ) {
-    await this.authorize(auth);
+    await authorizeProduction(this.sessions, auth);
     const { skip, take } = listOptions(page, '', status);
     const start = from === undefined ? undefined : readDate(from, 'inicio');
     const end = to === undefined ? undefined : readDate(to, 'fin');
@@ -251,50 +191,59 @@ export class ProductionController {
         ]),
       )
       .digest();
-    return this.write(auth, false, async (tx, actorId, role) => {
-      const identity = {
-        actorId,
-        operation: 'production.create',
-        requestKey: key,
-      };
-      const prior = await tx.idempotencyRequest.findUnique({
-        where: { actorId_operation_requestKey: identity },
-      });
-      if (prior) {
-        if (!Buffer.from(prior.payloadHash).equals(payloadHash))
-          throw new ConflictException('Esta clave corresponde a otra entrega');
-        return prior.result;
-      }
-      checkCaptureDate(civilDate, role);
-      await lockWorker(tx, workerId);
-      await tx.$queryRaw`SELECT id FROM products WHERE id = ${productId} FOR UPDATE`;
-      const worker = await tx.worker.findUnique({ where: { id: workerId } });
-      const product = await tx.product.findUnique({ where: { id: productId } });
-      if (!worker?.active || !product?.active)
-        throw new ConflictException(
-          'Selecciona un trabajador y un producto activos',
-        );
-      const row = await tx.productionRecord.create({
-        include: relations,
-        data: {
-          workerId,
-          productId,
-          productionDate,
-          quantity,
-          appliedRate,
-          generatedAmount: calculateAmount(quantity, appliedRate),
-          notes,
-          createdBy: actorId,
-          unitCode: product.unitCode,
-        },
-      });
-      const result = present(row);
-      await audit(tx, actorId, 'production.created', row);
-      await tx.idempotencyRequest.create({
-        data: { ...identity, payloadHash, result },
-      });
-      return result;
-    });
+    return writeProduction(
+      this.sessions,
+      auth,
+      false,
+      async (tx, actorId, role) => {
+        const identity = {
+          actorId,
+          operation: 'production.create',
+          requestKey: key,
+        };
+        const prior = await tx.idempotencyRequest.findUnique({
+          where: { actorId_operation_requestKey: identity },
+        });
+        if (prior) {
+          if (!Buffer.from(prior.payloadHash).equals(payloadHash))
+            throw new ConflictException(
+              'Esta clave corresponde a otra entrega',
+            );
+          return prior.result;
+        }
+        checkCaptureDate(civilDate, role);
+        await lockWorker(tx, workerId);
+        await tx.$queryRaw`SELECT id FROM products WHERE id = ${productId} FOR UPDATE`;
+        const worker = await tx.worker.findUnique({ where: { id: workerId } });
+        const product = await tx.product.findUnique({
+          where: { id: productId },
+        });
+        if (!worker?.active || !product?.active)
+          throw new ConflictException(
+            'Selecciona un trabajador y un producto activos',
+          );
+        const row = await tx.productionRecord.create({
+          include: relations,
+          data: {
+            workerId,
+            productId,
+            productionDate,
+            quantity,
+            appliedRate,
+            generatedAmount: calculateAmount(quantity, appliedRate),
+            notes,
+            createdBy: actorId,
+            unitCode: product.unitCode,
+          },
+        });
+        const result = present(row);
+        await audit(tx, actorId, 'production.created', row);
+        await tx.idempotencyRequest.create({
+          data: { ...identity, payloadHash, result },
+        });
+        return result;
+      },
+    );
   }
 
   private async lockRecord(
@@ -311,7 +260,10 @@ export class ProductionController {
     await tx.$queryRaw`SELECT id FROM production_records WHERE id = ${id} FOR UPDATE`;
     const record = await tx.productionRecord.findUniqueOrThrow({
       where: { id },
+      include: { paymentItem: { select: { paymentId: true } } },
     });
+    if (record.paymentItem)
+      throw new ConflictException('La entrega ya fue pagada.');
     if (record.version !== version || record.voidedAt)
       throw new ConflictException(
         'La entrega cambió. Actualiza la lista y vuelve a revisarla.',
@@ -354,28 +306,33 @@ export class ProductionController {
       notes === undefined
     )
       throw new BadRequestException('Ingresa un cambio');
-    return this.write(auth, true, async (tx, actorId, role) => {
-      const previous = await this.lockRecord(tx, id, version);
-      if (date) checkCaptureDate(date.toISOString().slice(0, 10), role);
-      const appliedRate = rate ?? previous.appliedRate.toFixed(2);
-      const row = await tx.productionRecord.update({
-        where: { id },
-        include: relations,
-        data: {
-          productionDate: date,
-          quantity,
-          appliedRate: rate,
-          notes,
-          version: { increment: 1 },
-          generatedAmount: calculateAmount(
-            quantity ?? previous.quantity.toFixed(3),
-            appliedRate,
-          ),
-        },
-      });
-      await audit(tx, actorId, 'production.updated', row, previous);
-      return present(row);
-    });
+    return writeProduction(
+      this.sessions,
+      auth,
+      true,
+      async (tx, actorId, role) => {
+        const previous = await this.lockRecord(tx, id, version);
+        if (date) checkCaptureDate(date.toISOString().slice(0, 10), role);
+        const appliedRate = rate ?? previous.appliedRate.toFixed(2);
+        const row = await tx.productionRecord.update({
+          where: { id },
+          include: relations,
+          data: {
+            productionDate: date,
+            quantity,
+            appliedRate: rate,
+            notes,
+            version: { increment: 1 },
+            generatedAmount: calculateAmount(
+              quantity ?? previous.quantity.toFixed(3),
+              appliedRate,
+            ),
+          },
+        });
+        await audit(tx, actorId, 'production.updated', row, previous);
+        return present(row);
+      },
+    );
   }
 
   @Post(':id/void')
@@ -389,7 +346,7 @@ export class ProductionController {
     const body = parseBody(raw, ['version', 'reason']);
     const version = expectedVersion(body.version);
     const reason = readText(body.reason, 500, 'motivo');
-    return this.write(auth, true, async (tx, actorId) => {
+    return writeProduction(this.sessions, auth, true, async (tx, actorId) => {
       const previous = await this.lockRecord(tx, id, version);
       const row = await tx.productionRecord.update({
         where: { id },

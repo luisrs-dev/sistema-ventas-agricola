@@ -21,10 +21,15 @@ type Product = {
   name: string;
   category: Category;
   description: string | null;
+  latestPricePerKg: string | null;
+  suggestedPricePerKg: string | null;
 };
 type Item = WorkerSummary | Product;
 
-@Component({ selector: 'app-catalog', templateUrl: './catalog.html' })
+@Component({
+  selector: 'app-catalog',
+  templateUrl: './catalog.html',
+})
 export class Catalog implements OnInit {
   readonly kind = input.required<'workers' | 'products'>();
   readonly api = input.required<SessionApi>();
@@ -49,7 +54,15 @@ export class Catalog implements OnInit {
   private status = 'active';
 
   ngOnInit() {
+    if (this.kind() === 'products') this.status = 'all';
     this.load(1);
+  }
+
+  protected priceLabel(price: string | null) {
+    if (price === null) return 'Sin precio registrado';
+    const [whole, fraction] = price.split('.');
+    const pesos = new Intl.NumberFormat('es-CL').format(BigInt(whole));
+    return '$' + pesos + (fraction === '00' ? '' : ',' + fraction) + ' por kg';
   }
 
   protected worker() {
@@ -136,11 +149,23 @@ export class Catalog implements OnInit {
     const selected = this.selection();
     if (!selected) return;
     const body = Object.fromEntries(new FormData(form));
+    const price = body['suggestedPricePerKg'];
+    const payload =
+      typeof price === 'string'
+        ? {
+            ...body,
+            suggestedPricePerKg: price.trim().replace(',', '.') || null,
+          }
+        : body;
     void this.run(async () => {
       if (selected === 'new') {
-        await this.api().call(this.kind(), 'POST', body);
+        await this.api().call(this.kind(), 'POST', payload);
       } else {
-        await this.api().call(this.kind() + '/' + selected.id, 'PATCH', body);
+        await this.api().call(
+          this.kind() + '/' + selected.id,
+          'PATCH',
+          payload,
+        );
       }
       this.selection.set(null);
       this.notice.set('Registro guardado.');

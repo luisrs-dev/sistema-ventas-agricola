@@ -25,6 +25,10 @@ test('login, refresh reuse, password changes and role enforcement against MySQL'
   context.after(async () => {
     try {
       await db.$transaction([
+        db.paymentItem.deleteMany({
+          where: { payment: { creator: { email: adminEmail } } },
+        }),
+        db.payment.deleteMany({ where: { creator: { email: adminEmail } } }),
         db.auditEvent.deleteMany({
           where: { actor: { email: { in: [adminEmail, operatorEmail] } } },
         }),
@@ -235,6 +239,7 @@ test('login, refresh reuse, password changes and role enforcement against MySQL'
       assert.equal(product.status, 201);
       const created = await product.json();
       assert.equal(created.unitCode, 'KG');
+      assert.equal(created.suggestedPricePerKg, null);
       assert.equal(
         (
           await request('products', {
@@ -289,6 +294,29 @@ test('login, refresh reuse, password changes and role enforcement against MySQL'
         appliedRate: '100',
       };
       const token = operator.accessToken;
+      const pricePath = 'products/' + product.id;
+      const configurePrice = (
+        suggestedPricePerKg,
+        accessToken = admin.accessToken,
+      ) =>
+        request(pricePath, {
+          method: 'PATCH',
+          token: accessToken,
+          body: { suggestedPricePerKg },
+        });
+      assert.equal((await configurePrice('150.50', token)).status, 403);
+      assert.equal((await configurePrice('0')).status, 400);
+      assert.equal((await configurePrice('150.501')).status, 400);
+      const configured = await configurePrice('150.50');
+      assert.equal(configured.status, 200);
+      assert.equal((await configured.json()).suggestedPricePerKg, '150.50');
+      const productQuery = 'products?q=' + encodeURIComponent(productName);
+      const productFromList = async () => {
+        const response = await request(productQuery, { token });
+        assert.equal(response.status, 200);
+        return (await response.json()).items[0];
+      };
+      assert.equal((await productFromList()).suggestedPricePerKg, '150.50');
       const key = randomUUID();
       const createDelivery = (body, key) =>
         request('production-records', { method: 'POST', token, body, key });
@@ -323,6 +351,9 @@ test('login, refresh reuse, password changes and role enforcement against MySQL'
       );
       assert.deepEqual(first, replay);
       assert.equal(first.generatedAmount, '1');
+      assert.equal(first.appliedRate, '100.00');
+      assert.equal((await configurePrice('180')).status, 200);
+      assert.equal((await productFromList()).suggestedPricePerKg, '180.00');
       assert.equal(
         (await createDelivery({ ...body, appliedRate: '200' }, key)).status,
         409,
@@ -335,7 +366,22 @@ test('login, refresh reuse, password changes and role enforcement against MySQL'
         randomUUID(),
       );
       assert.equal(changedPrice.status, 201);
-      assert.equal((await changedPrice.json()).appliedRate, '200.00');
+      const latest = await changedPrice.json();
+      assert.equal(latest.appliedRate, '200.00');
+      const currentPrice = async () =>
+        (await productFromList()).latestPricePerKg;
+      assert.equal(await currentPrice(), '200.00');
+      assert.equal(
+        (
+          await request('production-records/' + latest.id + '/void', {
+            method: 'POST',
+            token: admin.accessToken,
+            body: { version: 1, reason: 'Synthetic duplicate' },
+          })
+        ).status,
+        200,
+      );
+      assert.equal(await currentPrice(), '100.00');
       const path = 'production-records/' + first.id;
       const correction = {
         method: 'PATCH',
@@ -376,7 +422,9 @@ test('login, refresh reuse, password changes and role enforcement against MySQL'
         { token },
       );
       assert.equal(list.status, 200);
-      assert.equal((await list.json()).items[0].id, first.id);
+      assert.ok(
+        (await list.json()).items.some((record) => record.id === first.id),
+      );
       const audit = await db.auditEvent.findMany({
         where: { entityType: 'production_record', entityId: BigInt(first.id) },
         orderBy: { id: 'asc' },
@@ -387,6 +435,121 @@ test('login, refresh reuse, password changes and role enforcement against MySQL'
       );
       assert.equal(audit[1].before.appliedRate, '100.00');
       assert.equal(audit[2].after.reason, 'Synthetic correction');
+    },
+  );
+
+  await context.test(
+    'worker balance, payment race, replay and historical deliveries',
+    async () => {
+      const worker = await db.worker.findFirstOrThrow({
+        where: { firstNames: workerName },
+      });
+      const product = await db.product.findUniqueOrThrow({
+        where: { name: productName },
+      });
+      const token = admin.accessToken;
+      const workerPath = 'workers/' + worker.id;
+      const paidOn = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'America/Santiago',
+      }).format(new Date());
+      assert.equal(
+        (
+          await request(workerPath + '/balance', {
+            token: operator.accessToken,
+          })
+        ).status,
+        403,
+      );
+      const balance = async () => {
+        const response = await request(workerPath + '/balance', { token });
+        assert.equal(response.status, 200);
+        return response.json();
+      };
+      const before = await balance();
+      assert.equal(before.items.length, 1);
+      const extra = await request('production-records', {
+        method: 'POST',
+        token: operator.accessToken,
+        key: randomUUID(),
+        body: {
+          workerId: String(worker.id),
+          productId: String(product.id),
+          productionDate: paidOn,
+          quantity: '1.250',
+          appliedRate: '350.50',
+        },
+      });
+      assert.equal(extra.status, 201);
+      const confirm = (revision, key, method = 'CASH') =>
+        request(workerPath + '/payments', {
+          method: 'POST',
+          token,
+          key,
+          body: { revision, paidOn, method },
+        });
+      assert.equal((await confirm(before.revision, randomUUID())).status, 409);
+      const reviewed = await balance();
+      assert.equal(reviewed.items.length, 2);
+      assert.equal(reviewed.total, '439');
+      const keys = [randomUUID(), randomUUID()];
+      const competing = await Promise.all(
+        keys.map((key) => confirm(reviewed.revision, key)),
+      );
+      assert.deepEqual(
+        competing.map((response) => response.status).sort(),
+        [201, 409],
+      );
+      const winner = competing.findIndex((response) => response.ok);
+      await competing[winner].body.cancel();
+      const replay = await confirm(reviewed.revision, keys[winner]);
+      assert.equal(replay.status, 201);
+      const payment = await replay.json();
+      assert.equal(payment.amountPaid, '439');
+      assert.equal(
+        (await confirm(reviewed.revision, keys[winner], 'TRANSFER')).status,
+        409,
+      );
+      assert.equal((await balance()).total, '0');
+      const history = await (
+        await request(workerPath + '/payments', { token })
+      ).json();
+      assert.equal(history.totalCount, 1);
+      assert.equal(history.items[0].id, payment.id);
+      const detail = await (
+        await request('payments/' + payment.id, { token })
+      ).json();
+      assert.deepEqual(detail.items, reviewed.items);
+      const productionId = detail.items[0].productionId;
+      assert.equal(
+        (
+          await request('production-records/' + productionId, {
+            method: 'PATCH',
+            token,
+            body: { version: 1, quantity: '2' },
+          })
+        ).status,
+        409,
+      );
+      assert.equal(
+        (
+          await request('production-records/' + productionId + '/void', {
+            method: 'POST',
+            token,
+            body: { version: 1, reason: 'Synthetic attempt' },
+          })
+        ).status,
+        409,
+      );
+      assert.equal(
+        await db.auditEvent.count({
+          where: {
+            action: 'payment.confirmed',
+            entityType: 'payment',
+            entityId: BigInt(payment.id),
+          },
+        }),
+        1,
+      );
     },
   );
 

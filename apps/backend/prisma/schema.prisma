@@ -30,6 +30,7 @@ model User {
   productionRecords ProductionRecord[]
   auditEvents AuditEvent[]
   idempotencyRequests IdempotencyRequest[]
+  payments Payment[]
   @@map("users")
 }
 
@@ -67,6 +68,7 @@ model Worker {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
   productionRecords ProductionRecord[]
+  payments Payment[]
 
   @@index([firstNames, id])
   @@index([lastNames, id])
@@ -78,6 +80,7 @@ model Product {
   name        String          @unique @db.VarChar(120)
   category    ProductCategory
   description String?         @db.VarChar(500)
+  suggestedPricePerKg Decimal? @db.Decimal(12, 2)
   unitCode    String          @default("KG") @db.VarChar(16)
   active      Boolean         @default(true)
   productionRecords ProductionRecord[]
@@ -103,11 +106,53 @@ model ProductionRecord {
   version         Int      @default(1) @db.UnsignedInt
   notes           String?  @db.VarChar(500)
   voidedAt        DateTime?
+  paymentItem     PaymentItem?
 
   @@index([workerId, productionDate, id])
   @@index([productId, productionDate, id])
   @@index([productionDate, id])
   @@map("production_records")
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  OTHER
+}
+
+model Payment {
+  id BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  folio String @unique @db.VarChar(40)
+  workerId BigInt @db.UnsignedBigInt
+  worker Worker @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  createdBy BigInt @db.UnsignedBigInt
+  creator User @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  paidOn DateTime @db.Date
+  calculatedTotal Decimal @db.Decimal(20,0)
+  amountPaid Decimal @db.Decimal(20,0)
+  method PaymentMethod
+  receiptSnapshot Json
+  createdAt DateTime @default(now())
+  items PaymentItem[]
+
+  @@index([workerId, paidOn, id])
+  @@map("payments")
+}
+
+model PaymentItem {
+  paymentId BigInt @db.UnsignedBigInt
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  productionId BigInt @unique @db.UnsignedBigInt
+  productionRecord ProductionRecord @relation(fields: [productionId], references: [id], onDelete: Restrict)
+  productionDate DateTime @db.Date
+  productName String @db.VarChar(120)
+  unitCode String @db.VarChar(16)
+  quantity Decimal @db.Decimal(12,3)
+  appliedRate Decimal @db.Decimal(12,2)
+  generatedAmount Decimal @db.Decimal(20,0)
+
+  @@id([paymentId, productionId])
+  @@map("payment_items")
 }
 
 model AuditEvent {

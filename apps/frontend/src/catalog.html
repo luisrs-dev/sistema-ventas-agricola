@@ -1,4 +1,7 @@
-<div class="catalog-heading">
+<div
+  class="catalog-heading"
+  [hidden]="kind() === 'products' && selection() === 'new'"
+>
   <h1>{{ kind() === 'workers' ? 'Trabajadores' : 'Productos' }}</h1>
   @if (canEdit()) {
   <button class="primary" [disabled]="busy()" (click)="selection.set('new')">
@@ -101,6 +104,15 @@
         rows="3"
       ></textarea>
     </label>
+    <label>
+      Precio sugerido por kilo (CLP, opcional)
+      <input
+        name="suggestedPricePerKg"
+        inputmode="decimal"
+        maxlength="13"
+        [value]="product()?.suggestedPricePerKg?.replace('.', ',') ?? ''"
+      />
+    </label>
     }
     <div class="catalog-actions">
       <button class="primary" type="submit" [disabled]="busy()">Guardar</button>
@@ -127,7 +139,10 @@
 </section>
 }
 
-<section class="panel">
+<section
+  class="panel"
+  [hidden]="kind() === 'products' && selection() === 'new'"
+>
   <form
     class="catalog-filter"
     (submit)="filter($event, search.value, state.value)"
@@ -141,7 +156,7 @@
       <select #state>
         <option value="active">Activos</option>
         <option value="inactive">Inactivos</option>
-        <option value="all">Todos</option>
+        <option value="all" [selected]="kind() === 'products'">Todos</option>
       </select></label
     >
     <button type="submit" [disabled]="busy()">Buscar</button>
@@ -156,8 +171,17 @@
     <li>
       <div>
         <strong>{{ title(item) }}</strong><br />
-        @if ('category' in item) { {{ categoryLabel(item.category) }} · kg · }
-        {{ item.active ? 'Activo' : 'Inactivo' }}
+        @if ('category' in item) { {{ categoryLabel(item.category) }} · } {{
+        item.active ? 'Activo' : 'Inactivo' }} @if ('latestPricePerKg' in item)
+        {
+        <div>
+          Precio sugerido: {{ item.suggestedPricePerKg === null ? 'Sin
+          configurar' : priceLabel(item.suggestedPricePerKg) }}
+        </div>
+        <div>
+          Último precio aplicado: {{ priceLabel(item.latestPricePerKg) }}
+        </div>
+        }
       </div>
       <button [disabled]="busy()" (click)="open(item)">
         {{ kind() === 'workers' ? 'Abrir ficha' : 'Ver producto' }}

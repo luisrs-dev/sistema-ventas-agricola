@@ -1,0 +1,53 @@
+<h1>Pagos</h1>
+<section class="panel">
+  <div class="delivery-picker payment-worker-picker">
+    <label for="payment-worker-search">Trabajador</label>
+    <input
+      id="payment-worker-search"
+      #search
+      type="text"
+      role="combobox"
+      autocomplete="off"
+      aria-autocomplete="list"
+      aria-controls="payment-worker-options"
+      [attr.aria-expanded]="open()"
+      [attr.aria-activedescendant]="highlighted() < 0 ? null : 'payment-worker-option-' + highlighted()"
+      placeholder="Escribe un nombre o apellido"
+      maxlength="120"
+      [value]="query()"
+      (focus)="show()"
+      (click)="show()"
+      (input)="change(search.value)"
+      (keydown)="keydown($event)"
+      (blur)="restoreSelection()"
+    />
+    <div class="delivery-options" [hidden]="!open()">
+      @if (loading()) {
+      <p role="status">Buscando…</p>
+      } @else if (error()) {
+      <p role="alert">{{ error() }}</p>
+      } @else if (!workers().length) {
+      <p role="status">No se encontraron trabajadores.</p>
+      }
+      <ul id="payment-worker-options" role="listbox" aria-label="Trabajadores">
+        @for (worker of workers(); track worker.id; let index = $index) {
+        <li
+          role="option"
+          [id]="'payment-worker-option-' + index"
+          [attr.aria-selected]="highlighted() === index || selected()?.id === worker.id"
+          [class.highlighted]="highlighted() === index"
+          (mousedown)="$event.preventDefault()"
+          (click)="select(worker)"
+        >
+          {{ name(worker) }} @if (!worker.active) { · Inactivo }
+        </li>
+        }
+      </ul>
+    </div>
+  </div>
+</section>
+@if (selected(); as worker) { @for (current of [worker]; track current.id) {
+<app-worker-payments [workerId]="current.id" [api]="api()" />
+} } @else {
+<p>Selecciona un trabajador para consultar sus entregas y pagos.</p>
+}

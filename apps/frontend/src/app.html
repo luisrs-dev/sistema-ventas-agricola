@@ -1,46 +1,8 @@
 <header class="topbar">
   <div class="bar-content">
-    <strong>Gestión agrícola</strong>
-    @if (user(); as account) {
-    <nav aria-label="Principal">
-      <button
-        [disabled]="busy()"
-        [attr.aria-current]="view() === 'home' ? 'page' : null"
-        (click)="navigate('home')"
-      >
-        Inicio
-      </button>
-      @if (account.role !== 'CONSULTA') {
-      <button
-        [disabled]="busy()"
-        [attr.aria-current]="view() === 'workers' ? 'page' : null"
-        (click)="navigate('workers')"
-      >
-        Trabajadores
-      </button>
-      <button
-        [disabled]="busy()"
-        [attr.aria-current]="view() === 'products' ? 'page' : null"
-        (click)="navigate('products')"
-      >
-        Productos
-      </button>
-      <button
-        [disabled]="busy()"
-        [attr.aria-current]="view() === 'deliveries' ? 'page' : null"
-        (click)="navigate('deliveries')"
-      >
-        Entregas
-      </button>
-      } @if (account.role === 'ADMIN') {
-      <button
-        [disabled]="busy()"
-        [attr.aria-current]="view() === 'users' ? 'page' : null"
-        (click)="navigate('users')"
-      >
-        Usuarios
-      </button>
-      }
+    <strong class="brand">Gestión agrícola</strong>
+    @if (user()) {
+    <nav class="account-nav" aria-label="Cuenta">
       <button
         [disabled]="busy()"
         [attr.aria-current]="view() === 'account' ? 'page' : null"
@@ -54,198 +16,246 @@
   </div>
 </header>
 
-<main>
-  @if (error()) {
-  <p class="message error" role="alert">{{ error() }}</p>
-  } @if (notice()) {
-  <p class="message" role="status">{{ notice() }}</p>
-  } @if (user(); as account) { @if (account.role !== 'CONSULTA') {
-  <app-production
-    [hidden]="view() !== 'deliveries'"
-    [api]="api"
-    [admin]="account.role === 'ADMIN'"
-    (sessionEnded)="expireSession()"
-  />
-  } @switch (view()) { @case ('home') {
-  <section class="panel">
-    <h1>Inicio</h1>
-    <p>{{ account.email }} · {{ roleLabels[account.role] }}</p>
+<div
+  class="app-layout"
+  [class.signed-in]="user() && user()?.role !== 'CONSULTA'"
+>
+  @if (user(); as account) { @if (account.role !== 'CONSULTA') {
+  <nav class="workspace-nav" aria-label="Menú principal">
+    <button
+      class="primary deliveries-nav"
+      [disabled]="busy()"
+      [attr.aria-current]="view() === 'deliveries' ? 'page' : null"
+      (click)="navigate('deliveries')"
+    >
+      Entregas
+    </button>
+    <button
+      [disabled]="busy()"
+      [attr.aria-current]="view() === 'workers' ? 'page' : null"
+      (click)="navigate('workers')"
+    >
+      Trabajadores
+    </button>
+    <button
+      [disabled]="busy()"
+      [attr.aria-current]="view() === 'products' ? 'page' : null"
+      (click)="navigate('products')"
+    >
+      Productos
+    </button>
     @if (account.role === 'ADMIN') {
-    <button class="primary" [disabled]="busy()" (click)="navigate('users')">
-      Administrar usuarios
+    <button
+      [disabled]="busy()"
+      [attr.aria-current]="view() === 'payments' ? 'page' : null"
+      (click)="navigate('payments')"
+    >
+      Pagos
+    </button>
+    <button
+      [disabled]="busy()"
+      [attr.aria-current]="view() === 'users' ? 'page' : null"
+      (click)="navigate('users')"
+    >
+      Usuarios
     </button>
     }
-  </section>
-  } @case ('workers') {
-  <app-catalog
-    kind="workers"
-    [api]="api"
-    [canEdit]="true"
-    (sessionEnded)="expireSession()"
-  />
-  } @case ('products') {
-  <app-catalog
-    kind="products"
-    [api]="api"
-    [canEdit]="account.role === 'ADMIN'"
-    (sessionEnded)="expireSession()"
-  />
-  } @case ('users') {
-  <h1>Usuarios</h1>
-  <section class="panel">
-    <h2>Crear cuenta</h2>
-    <form
-      #createForm
-      (submit)="create($event, createForm, email.value, password.value, role.value)"
-    >
-      <label
-        >Correo
-        <input #email type="email" maxlength="254" autocomplete="off" required
-      /></label>
-      <label
-        >Contraseña inicial
-        <input
-          #password
-          type="password"
-          minlength="12"
-          maxlength="128"
-          autocomplete="new-password"
-          required
-      /></label>
-      <label
-        >Rol
-        <select #role>
-          <option value="SUPERVISOR">Supervisión</option>
-          <option value="CONSULTA">Consulta</option>
-          <option value="ADMIN">Administración</option>
-        </select></label
+  </nav>
+  } }
+
+  <main>
+    @if (error()) {
+    <p class="message error" role="alert">{{ error() }}</p>
+    } @if (notice()) {
+    <p class="message" role="status">{{ notice() }}</p>
+    } @if (user(); as account) { @if (account.role !== 'CONSULTA') {
+    <app-production
+      [hidden]="view() !== 'deliveries'"
+      [api]="api"
+      [admin]="account.role === 'ADMIN'"
+      (sessionEnded)="expireSession()"
+    />
+    } @switch (view()) { @case ('workers') {
+    <app-catalog
+      kind="workers"
+      [api]="api"
+      [canEdit]="true"
+      (sessionEnded)="expireSession()"
+    />
+    } @case ('products') {
+    <app-catalog
+      kind="products"
+      [api]="api"
+      [canEdit]="account.role === 'ADMIN'"
+      (sessionEnded)="expireSession()"
+    />
+    } @case ('payments') { @if (account.role === 'ADMIN') {
+    <app-payments-page [api]="api" (sessionEnded)="expireSession()" />
+    } } @case ('users') {
+    <h1>Usuarios</h1>
+    <section class="panel">
+      <h2>Crear cuenta</h2>
+      <form
+        #createForm
+        (submit)="create($event, createForm, email.value, password.value, role.value)"
       >
-      <button class="primary" [disabled]="busy()" type="submit">
-        Crear cuenta
-      </button>
-    </form>
-  </section>
-  <section class="panel">
-    <h2>Cuentas registradas</h2>
-    @if (busy()) {
-    <p role="status">Procesando…</p>
-    } @if (!busy() && users().length === 0) {
-    <p>No hay usuarios en esta página.</p>
-    }
-    <ul class="user-list">
-      @for (item of users(); track item.id) {
-      <li>
-        <div>
-          <strong>{{ item.email }}</strong><br />{{ roleLabels[item.role] }} ·
-          {{ item.active ? 'Activa' : 'Inactiva' }}
-        </div>
-        @if (item.id !== account.id) {
+        <label
+          >Correo
+          <input
+            #email
+            type="email"
+            maxlength="254"
+            autocomplete="off"
+            required
+        /></label>
+        <label
+          >Contraseña inicial
+          <input
+            #password
+            type="password"
+            minlength="12"
+            maxlength="128"
+            autocomplete="new-password"
+            required
+        /></label>
         <label
           >Rol
-          <select #updatedRole [value]="item.role">
-            @for (option of roles; track option) {
-            <option [value]="option">{{ roleLabels[option] }}</option>
-            }
+          <select #role>
+            <option value="SUPERVISOR">Supervisión</option>
+            <option value="CONSULTA">Consulta</option>
+            <option value="ADMIN">Administración</option>
           </select></label
         >
-        <label
-          >Estado
-          <select #updatedState [value]="item.active ? 'active' : 'inactive'">
-            <option value="active">Activa</option>
-            <option value="inactive">Inactiva</option>
-          </select></label
-        >
-        <button
-          [disabled]="busy()"
-          (click)="update(item.id, updatedRole.value, updatedState.value === 'active')"
-        >
-          Guardar
+        <button class="primary" [disabled]="busy()" type="submit">
+          Crear cuenta
         </button>
-        }
-      </li>
+      </form>
+    </section>
+    <section class="panel">
+      <h2>Cuentas registradas</h2>
+      @if (busy()) {
+      <p role="status">Procesando…</p>
+      } @if (!busy() && users().length === 0) {
+      <p>No hay usuarios en esta página.</p>
       }
-    </ul>
-    @if (total() > 25) {
-    <div class="pager">
-      <button [disabled]="busy() || page() <= 1" (click)="loadPage(page() - 1)">
-        Anterior
-      </button>
-      <span>Página {{ page() }}</span>
-      <button
-        [disabled]="busy() || page() * 25 >= total()"
-        (click)="loadPage(page() + 1)"
+      <ul class="user-list">
+        @for (item of users(); track item.id) {
+        <li>
+          <div>
+            <strong>{{ item.email }}</strong><br />{{ roleLabels[item.role] }} ·
+            {{ item.active ? 'Activa' : 'Inactiva' }}
+          </div>
+          @if (item.id !== account.id) {
+          <label
+            >Rol
+            <select #updatedRole [value]="item.role">
+              @for (option of roles; track option) {
+              <option [value]="option">{{ roleLabels[option] }}</option>
+              }
+            </select></label
+          >
+          <label
+            >Estado
+            <select #updatedState [value]="item.active ? 'active' : 'inactive'">
+              <option value="active">Activa</option>
+              <option value="inactive">Inactiva</option>
+            </select></label
+          >
+          <button
+            [disabled]="busy()"
+            (click)="update(item.id, updatedRole.value, updatedState.value === 'active')"
+          >
+            Guardar
+          </button>
+          }
+        </li>
+        }
+      </ul>
+      @if (total() > 25) {
+      <div class="pager">
+        <button
+          [disabled]="busy() || page() <= 1"
+          (click)="loadPage(page() - 1)"
+        >
+          Anterior
+        </button>
+        <span>Página {{ page() }}</span>
+        <button
+          [disabled]="busy() || page() * 25 >= total()"
+          (click)="loadPage(page() + 1)"
+        >
+          Siguiente
+        </button>
+      </div>
+      }
+    </section>
+    } @case ('account') {
+    <section class="panel compact">
+      <h1>Mi cuenta</h1>
+      <form
+        (submit)="changePassword($event, current.value, replacement.value, confirmation.value)"
       >
-        Siguiente
-      </button>
-    </div>
+        <label
+          >Contraseña actual
+          <input
+            #current
+            type="password"
+            maxlength="128"
+            autocomplete="current-password"
+            required
+        /></label>
+        <label
+          >Nueva contraseña
+          <input
+            #replacement
+            type="password"
+            minlength="12"
+            maxlength="128"
+            autocomplete="new-password"
+            required
+        /></label>
+        <label
+          >Confirmar contraseña
+          <input
+            #confirmation
+            type="password"
+            minlength="12"
+            maxlength="128"
+            autocomplete="new-password"
+            required
+        /></label>
+        <button class="primary" [disabled]="busy()" type="submit">
+          Cambiar contraseña
+        </button>
+      </form>
+    </section>
+    } } } @else {
+    <section class="panel compact">
+      <h1>Ingresar</h1>
+      <form (submit)="login($event, email.value, password)">
+        <label
+          >Correo
+          <input
+            #email
+            type="email"
+            maxlength="254"
+            autocomplete="username"
+            required
+        /></label>
+        <label
+          >Contraseña
+          <input
+            #password
+            type="password"
+            maxlength="128"
+            autocomplete="current-password"
+            required
+        /></label>
+        <button class="primary" [disabled]="busy()" type="submit">
+          {{ busy() ? 'Cargando…' : 'Iniciar sesión' }}
+        </button>
+      </form>
+    </section>
     }
-  </section>
-  } @case ('account') {
-  <section class="panel compact">
-    <h1>Mi cuenta</h1>
-    <form
-      (submit)="changePassword($event, current.value, replacement.value, confirmation.value)"
-    >
-      <label
-        >Contraseña actual
-        <input
-          #current
-          type="password"
-          maxlength="128"
-          autocomplete="current-password"
-          required
-      /></label>
-      <label
-        >Nueva contraseña
-        <input
-          #replacement
-          type="password"
-          minlength="12"
-          maxlength="128"
-          autocomplete="new-password"
-          required
-      /></label>
-      <label
-        >Confirmar contraseña
-        <input
-          #confirmation
-          type="password"
-          minlength="12"
-          maxlength="128"
-          autocomplete="new-password"
-          required
-      /></label>
-      <button class="primary" [disabled]="busy()" type="submit">
-        Cambiar contraseña
-      </button>
-    </form>
-  </section>
-  } } } @else {
-  <section class="panel compact">
-    <h1>Ingresar</h1>
-    <form (submit)="login($event, email.value, password)">
-      <label
-        >Correo
-        <input
-          #email
-          type="email"
-          maxlength="254"
-          autocomplete="username"
-          required
-      /></label>
-      <label
-        >Contraseña
-        <input
-          #password
-          type="password"
-          maxlength="128"
-          autocomplete="current-password"
-          required
-      /></label>
-      <button class="primary" [disabled]="busy()" type="submit">
-        {{ busy() ? 'Cargando…' : 'Iniciar sesión' }}
-      </button>
-    </form>
-  </section>
-  }
-</main>
+  </main>
+</div>

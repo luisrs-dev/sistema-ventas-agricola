@@ -1,0 +1,56 @@
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: agricultural_management
+      MYSQL_USER: agricultural_app
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 -u"$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1"',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+  backend:
+    image: agricultural-management-backend:${RELEASE:?Set RELEASE}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      DATABASE_URL: mysql://agricultural_app:${MYSQL_PASSWORD}@mysql:3306/agricultural_management
+      AUTH_ORIGIN: ${AUTH_ORIGIN:?Set AUTH_ORIGIN}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          'fetch("http://127.0.0.1:3000/api/v1/health/ready").then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  frontend:
+    image: agricultural-management-frontend:${RELEASE:?Set RELEASE}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: frontend
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${AGRICULTURAL_PORT:-8088}:80'
+volumes:
+  mysql-data:
