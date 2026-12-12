@@ -78,6 +78,7 @@ export class Production implements OnDestroy {
   protected readonly product = signal<ProductOption | null>(null);
   protected readonly draftRate = signal('');
   protected readonly draftQuantity = signal('');
+  protected readonly draftDate = signal('');
   protected readonly estimatedAmount = computed(() => {
     const quantity = scaledDecimal(this.draftQuantity(), 3);
     const rate = scaledDecimal(this.draftRate(), 2);
@@ -309,6 +310,7 @@ export class Production implements OnDestroy {
       return;
     }
     const body = this.deliveryFields(form);
+    body.productionDate = (this.admin() && this.draftDate()) || this.today();
     body.workerId = this.worker()!.id;
     body.productId = this.product()!.id;
     this.pending.set({ key: crypto.randomUUID(), body });
@@ -332,6 +334,7 @@ export class Production implements OnDestroy {
         this.workerQuery.set('');
         for (const field of clear) field.value = '';
         this.draftQuantity.set('');
+        this.draftDate.set('');
         this.resetRate();
         requestAnimationFrame(() =>
           document.getElementById('delivery-workers-search')?.focus(),

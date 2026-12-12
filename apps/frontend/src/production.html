@@ -17,9 +17,26 @@
     <div class="catalog-actions">
       <button
         type="button"
+        class="scan-worker-button"
         [disabled]="busy() || !!pending()"
         (click)="scannerOpen.set(true)"
       >
+        <svg
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          aria-hidden="true"
+          focusable="false"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M9 3H3v6h6zM21 3h-6v6h6zM9 15H3v6h6zM15 15h3v3h3v3h-6v-3m6-3h.01"
+          />
+        </svg>
         Escanear QR
       </button>
       @if (worker()) {
@@ -44,7 +61,7 @@
     amount(record.generatedAmount) }}
   </p>
   }
-  <div class="catalog-fields">
+  <div class="catalog-fields delivery-pickers">
     @for (picker of pickers; track picker.kind) {
     <div
       class="delivery-picker"
@@ -128,30 +145,18 @@
           <span id="delivery-weight-unit">kg</span>
         </div>
       </div>
-      <div class="catalog-fields delivery-details">
-        <label
-          >Fecha de entrega
-          <input
-            name="productionDate"
-            type="date"
-            [value]="today()"
-            [max]="today()"
-            [min]="admin() ? '1900-01-01' : today()"
-            required
-        /></label>
-        <label
-          >Precio por kilo (CLP)
-          <input
-            name="appliedRate"
-            #rate
-            id="delivery-rate"
-            [value]="draftRate()"
-            (input)="draftRate.set(rate.value)"
-            inputmode="decimal"
-            maxlength="13"
-            required
-        /></label>
-      </div>
+      <label
+        >Precio por kilo (CLP)
+        <input
+          name="appliedRate"
+          #rate
+          id="delivery-rate"
+          [value]="draftRate()"
+          (input)="draftRate.set(rate.value)"
+          inputmode="decimal"
+          maxlength="13"
+          required
+      /></label>
       <div class="delivery-estimate" aria-live="polite">
         <strong>Importe estimado</strong>
         @if (estimatedAmount(); as estimate) {
@@ -166,6 +171,25 @@
         <output for="delivery-quantity delivery-rate">—</output>
         }
       </div>
+      @if (admin()) {
+      <details #dateDetails class="delivery-notes">
+        <summary>Fecha de entrega · {{ draftDate() || 'Hoy' }}</summary>
+        <label class="delivery-date">
+          Fecha anterior (opcional)
+          <input
+            #date
+            type="date"
+            [value]="draftDate()"
+            [max]="today()"
+            min="1900-01-01"
+            (input)="draftDate.set(date.value)"
+            (invalid)="dateDetails.open = true"
+          />
+        </label>
+      </details>
+      } @else {
+      <p class="delivery-date-note">Fecha de entrega · Hoy</p>
+      }
       <details class="delivery-notes">
         <summary>Observaciones (opcional)</summary>
         <textarea

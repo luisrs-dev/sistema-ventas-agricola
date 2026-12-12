@@ -12,8 +12,9 @@ La ficha del trabajador permite descargar su QR en PNG y enviarlo a WhatsApp med
 REGISTRAR ENTREGA
 [ Trabajador · escribir o elegir ▾ ] [ Fruta o verdura · escribir o elegir ▾ ]
 [ Kilos entregados              ] kg
-[ Fecha ▾ ] [ Precio por kilo  ] CLP/kg
+[ Precio por kilo              ] CLP/kg
 [ Importe estimado · kilos × precio por kilo ]
+[ Fecha de entrega · Hoy ]
 [ Observaciones (opcional)       ]
 [ Guardar y registrar otro      ]
 Último registro guardado

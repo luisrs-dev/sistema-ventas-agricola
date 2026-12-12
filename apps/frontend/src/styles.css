@@ -249,8 +249,12 @@ textarea {
   color: #365846;
   pointer-events: none;
 }
-.delivery-details {
-  padding-block: 0.3rem;
+.delivery-date {
+  max-width: 20rem;
+}
+.delivery-date-note {
+  margin: 0;
+  color: #365846;
 }
 .delivery-estimate {
   display: grid;
@@ -340,16 +344,9 @@ textarea {
   .delivery-capture {
     padding: 0.9rem;
   }
-  .delivery-capture .catalog-fields {
+  .delivery-capture .delivery-pickers {
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
-  }
-  .delivery-form .delivery-details {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: end;
-  }
-  .delivery-details label,
-  .delivery-details input {
-    min-width: 0;
   }
   .delivery-capture .weight-entry {
     padding: 0.8rem;
@@ -367,6 +364,18 @@ textarea {
   display: grid;
   gap: 0.75rem;
   margin-bottom: 1rem;
+}
+.scan-worker-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  border-color: #006b65;
+  background: #006b65;
+  color: #fff;
+  font-weight: 700;
+}
+.scan-worker-button:hover:not(:disabled) {
+  background: #00544f;
 }
 .delivery-worker-name {
   display: grid;
