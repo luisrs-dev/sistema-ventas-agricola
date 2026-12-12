@@ -7,6 +7,8 @@ import {
   signal,
 } from '@angular/core';
 import { ApiError, type SessionApi } from './session';
+import { readWorkerQr } from './worker-qr';
+import { WorkerQrScanner } from './worker-qr-scanner';
 
 type PickerKind = 'workers' | 'products';
 type Choice = { id: string; label: string };
@@ -39,7 +41,11 @@ function scaledDecimal(value: string, decimals: number) {
   return units > 0n ? units : null;
 }
 
-@Component({ selector: 'app-production', templateUrl: './production.html' })
+@Component({
+  selector: 'app-production',
+  templateUrl: './production.html',
+  imports: [WorkerQrScanner],
+})
 export class Production implements OnDestroy {
   readonly api = input.required<SessionApi>();
   readonly admin = input.required<boolean>();
@@ -68,6 +74,7 @@ export class Production implements OnDestroy {
   private searchTimer?: ReturnType<typeof setTimeout>;
   private searchRevision = 0;
   protected readonly worker = signal<Choice | null>(null);
+  protected readonly scannerOpen = signal(false);
   protected readonly product = signal<ProductOption | null>(null);
   protected readonly draftRate = signal('');
   protected readonly draftQuantity = signal('');
@@ -215,6 +222,46 @@ export class Production implements OnDestroy {
     if (this.worker() && this.product() && !this.draftQuantity()) {
       document.getElementById('delivery-quantity')?.focus();
     }
+  }
+
+  protected changeWorker() {
+    this.worker.set(null);
+    this.workerQuery.set('');
+    this.draftQuantity.set('');
+    requestAnimationFrame(() =>
+      document.getElementById('delivery-workers-search')?.focus(),
+    );
+  }
+
+  protected scanWorker(value: string) {
+    this.scannerOpen.set(false);
+    if (this.busy() || this.pending()) return;
+    const id = readWorkerQr(value);
+    if (this.worker() && this.worker()?.id !== id) {
+      this.worker.set(null);
+      this.workerQuery.set('');
+      this.draftQuantity.set('');
+    }
+    void this.run(async () => {
+      if (!id)
+        throw new Error(
+          'Ese QR no corresponde a un trabajador de Control Cosecha.',
+        );
+      const worker = await this.api().call<WorkerChoice & { active: boolean }>(
+        'workers/' + id,
+      );
+      if (!worker.active) throw new Error('El trabajador está inactivo.');
+      this.selectOption('workers', {
+        id: worker.id,
+        label: worker.firstNames + ' ' + worker.lastNames,
+      });
+      const field = !this.product()
+        ? 'delivery-products-search'
+        : this.draftRate()
+          ? 'delivery-quantity'
+          : 'delivery-rate';
+      requestAnimationFrame(() => document.getElementById(field)?.focus());
+    });
   }
 
   protected pickerKeydown(event: KeyboardEvent, kind: PickerKind) {

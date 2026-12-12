@@ -6,6 +6,8 @@ Propuesta visual con verde principal `#24593B`, fondo `#F6F8F4`, superficie blan
 
 ## Wireframes
 
+La ficha del trabajador permite descargar su QR en PNG y enviarlo a WhatsApp mediante el menú de compartir del dispositivo. En Registrar entrega, el operador puede leer el QR con la cámara o desde una imagen, o buscar al trabajador por nombre. El QR contiene el identificador interno y la aplicación verifica la ficha con la sesión del operador. Después de seleccionarlo, el nombre se destaca sobre el formulario. Si ya hay producto y precio, el foco pasa a Kilos entregados.
+
 ```text
 REGISTRAR ENTREGA
 [ Trabajador · escribir o elegir ▾ ] [ Fruta o verdura · escribir o elegir ▾ ]

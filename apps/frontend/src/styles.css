@@ -363,6 +363,63 @@ textarea {
   position: relative;
 }
 
+.delivery-worker {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.delivery-worker-name {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.85rem 1rem;
+  border-inline-start: 4px solid #24593b;
+  border-radius: 0.4rem;
+  background: #e4f0e7;
+}
+.delivery-worker-name strong {
+  font-size: clamp(1.35rem, 4vw, 2rem);
+  overflow-wrap: anywhere;
+}
+.worker-qr {
+  margin-bottom: 1.25rem;
+}
+.worker-qr h3 {
+  margin-top: 0;
+}
+.worker-qr img {
+  display: block;
+  margin-bottom: 0.65rem;
+  border: 1px solid #d8e1d8;
+  border-radius: 0.5rem;
+}
+.worker-qr a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #24593b;
+  font-weight: 600;
+}
+.worker-qr-dialog {
+  width: min(32rem, calc(100% - 2rem));
+  padding: 0;
+  border: 1px solid #d8e1d8;
+  border-radius: 0.7rem;
+  color: inherit;
+}
+.worker-qr-dialog section {
+  padding: 1rem;
+}
+.worker-qr-dialog::backdrop {
+  background: #172b2080;
+}
+.worker-qr-dialog video:not([hidden]) {
+  display: block;
+  width: 100%;
+  max-height: 50dvh;
+  border-radius: 0.5rem;
+  background: #172b20;
+}
+
 .delivery-picker label {
   margin-bottom: 0.3rem;
 }

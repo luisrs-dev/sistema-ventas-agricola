@@ -7,7 +7,38 @@
 }
 
 <section class="panel delivery-capture" aria-label="Registro de entrega">
-  @if (saved(); as record) {
+  <div class="delivery-worker">
+    @if (worker(); as selectedWorker) {
+    <div class="delivery-worker-name" aria-live="polite">
+      <span>Trabajador</span>
+      <strong>{{ selectedWorker.label }}</strong>
+    </div>
+    }
+    <div class="catalog-actions">
+      <button
+        type="button"
+        [disabled]="busy() || !!pending()"
+        (click)="scannerOpen.set(true)"
+      >
+        Escanear QR
+      </button>
+      @if (worker()) {
+      <button
+        type="button"
+        [disabled]="busy() || !!pending()"
+        (click)="changeWorker()"
+      >
+        Cambiar trabajador
+      </button>
+      }
+    </div>
+  </div>
+  @if (scannerOpen()) {
+  <app-worker-qr-scanner
+    (scanned)="scanWorker($event)"
+    (dismissed)="scannerOpen.set(false)"
+  />
+  } @if (saved(); as record) {
   <p class="message" role="status">
     Entrega guardada · {{ record.workerName }} · {{ record.productName }} · {{
     amount(record.generatedAmount) }}
@@ -15,7 +46,10 @@
   }
   <div class="catalog-fields">
     @for (picker of pickers; track picker.kind) {
-    <div class="delivery-picker">
+    <div
+      class="delivery-picker"
+      [hidden]="picker.kind === 'workers' && !!worker()"
+    >
       <label [for]="'delivery-' + picker.kind + '-search'"
         >{{ picker.label }}</label
       >
@@ -32,7 +66,7 @@
         [placeholder]="picker.placeholder"
         maxlength="120"
         [value]="query(picker.kind)()"
-        [disabled]="!!pending()"
+        [disabled]="busy() || !!pending()"
         (focus)="openOptions(picker.kind)"
         (click)="openOptions(picker.kind)"
         (input)="changeQuery(picker.kind, pickerInput.value)"

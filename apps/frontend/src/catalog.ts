@@ -1,5 +1,6 @@
 import { Component, OnInit, input, output, signal } from '@angular/core';
 import type { SessionApi } from './session';
+import { WorkerQr } from './worker-qr';
 
 type Category = 'FRUIT' | 'VEGETABLE' | 'OTHER';
 type WorkerSummary = {
@@ -29,6 +30,7 @@ type Item = WorkerSummary | Product;
 @Component({
   selector: 'app-catalog',
   templateUrl: './catalog.html',
+  imports: [WorkerQr],
 })
 export class Catalog implements OnInit {
   readonly kind = input.required<'workers' | 'products'>();

@@ -19,7 +19,9 @@
     {{ selected === 'new' ? (kind() === 'workers' ? 'Nuevo trabajador' : 'Nuevo
     producto') : title(selected) }}
   </h2>
-  @if (canEdit()) {
+  @if (worker(); as row) {
+  <app-worker-qr [workerId]="row.id" />
+  } @if (canEdit()) {
   <form #editor (submit)="save($event, editor)">
     @if (kind() === 'workers') {
     <div class="catalog-fields">
